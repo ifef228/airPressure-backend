@@ -11,11 +11,11 @@ group = 'ru.mstu.yandex'
 version = '0.0.1-SNAPSHOT'
 description = 'gas project very good '
 
-java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
-	}
-}
+// java {
+// 	toolchain {
+// 		languageVersion = JavaLanguageVersion.of(21)
+// 	}
+// }
 
 repositories {
 	mavenCentral()
@@ -28,6 +28,9 @@ ext {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.postgresql:postgresql'
 	implementation 'io.grpc:grpc-services'
 	implementation 'org.jetbrains.kotlin:kotlin-reflect'
 	implementation 'org.springframework.grpc:spring-grpc-spring-boot-starter'

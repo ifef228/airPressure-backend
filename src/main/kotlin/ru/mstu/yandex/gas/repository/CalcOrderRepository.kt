@@ -1,0 +1,36 @@
+package ru.mstu.yandex.gas.repository
+
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.stereotype.Repository
+import ru.mstu.yandex.gas.entity.CalcOrder
+import java.math.BigDecimal
+import java.time.LocalDateTime
+
+@Repository
+interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
+
+    // Методы для получения массивов записей
+    override fun findAll(): List<CalcOrder>
+    fun findByUserId(userId: Long): List<CalcOrder>
+    fun findByUserIdAndTempResultIsNull(userId: Long): CalcOrder?
+
+    @Query("SELECT co FROM CalcOrder co WHERE co.tempResult BETWEEN :minTemp AND :maxTemp")
+    fun findByTempResultRange(minTemp: BigDecimal, maxTemp: BigDecimal): List<CalcOrder>
+
+    @Query("SELECT co FROM CalcOrder co WHERE co.timestamp BETWEEN :startDate AND :endDate")
+    fun findByTimestampRange(startDate: LocalDateTime, endDate: LocalDateTime): List<CalcOrder>
+
+    @Query("SELECT co FROM CalcOrder co ORDER BY co.timestamp DESC")
+    fun findAllOrderByTimestampDesc(): List<CalcOrder>
+
+    @Query("SELECT co FROM CalcOrder co ORDER BY co.tempResult DESC")
+    fun findAllOrderByTempResultDesc(): List<CalcOrder>
+
+    @Query("SELECT co FROM CalcOrder co WHERE co.userId = :userId ORDER BY co.timestamp DESC")
+    fun findByUserIdOrderByTimestampDesc(userId: Long): List<CalcOrder>
+
+    // Методы для создания записей (наследуются от JpaRepository)
+    // save(entity: CalcOrder): CalcOrder
+    // saveAll(entities: Iterable<CalcOrder>): List<CalcOrder>
+}
