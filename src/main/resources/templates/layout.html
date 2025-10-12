@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} ?: 'AtmosphericTempCalc'">AtmosphericTempCalc</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link th:href="@{/css/styles.css}" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="gas_header w-full h-[164px] translate-y-[-1rem] animate-fade-in opacity-0">
+        <div class="container mx-auto px-8 py-8 flex items-center gap-4">
+            <a th:href="@{/}" class="flex items-center gap-4">
+                <h1 class="text-4xl font-bold gas_text_primary tracking-[-0.70px] [font-family:'Inter',Helvetica]">
+                    AtmosphericTempCalc
+                </h1>
+                <img
+                    class="header-logo"
+                    alt="Market Logo"
+                    src="http://localhost:9001/api/v1/download-shared-object/aHR0cDovLzEyNy4wLjAuMTo5MDAwL2NhcmRzL3Bob3Rvcy9kZWZhdWx0X21hcmtldC53ZWJwP1gtQW16LUFsZ29yaXRobT1BV1M0LUhNQUMtU0hBMjU2JlgtQW16LUNyZWRlbnRpYWw9SEdJOTg1QVJQNDlLVDM2QzNON1glMkYyMDI1MTAxMiUyRnVzLWVhc3QtMSUyRnMzJTJGYXdzNF9yZXF1ZXN0JlgtQW16LURhdGU9MjAyNTEwMTJUMTIwNTUyWiZYLUFtei1FeHBpcmVzPTQzMjAwJlgtQW16LVNlY3VyaXR5LVRva2VuPWV5SmhiR2NpT2lKSVV6VXhNaUlzSW5SNWNDSTZJa3BYVkNKOS5leUpoWTJObGMzTkxaWGtpT2lKSVIwazVPRFZCVWxBME9VdFVNelpETTA0M1dDSXNJbVY0Y0NJNk1UYzJNRE14TXpnME9Dd2ljR0Z5Wlc1MElqb2lZV1J0YVc0aWZRLjFxNWRfV2FmR1ZaUGpZRGZNMFROS0dvU0NHcUc5ZG1PYWF1aVZvbzVqdVlrTUVyRWZQdG1jSm80ajhFR1ZNajFPeS1scnpUdG9Nb2JNSEhkMHg5NlB3JlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZ2ZXJzaW9uSWQ9bnVsbCZYLUFtei1TaWduYXR1cmU9NGRjZWZhMzAyY2EyNGYwOTNkODdhN2YyMTE0ZjRmZjUyZjMxNjNhNTAwNzQyOWE3NWU5ZDFmNWZhY2FjMmM2Yg"
+                />
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main th:fragment="content">
+        <!-- Content will be inserted here -->
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8 mt-16">
+        <div class="container mx-auto px-8 text-center">
+            <p>&copy; 2024 AtmosphericTempCalc. Все права защищены.</p>
+        </div>
+    </footer>
+
+    <script th:src="@{/js/main.js}"></script>
+</body>
+</html>
