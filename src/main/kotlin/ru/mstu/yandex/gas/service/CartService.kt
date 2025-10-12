@@ -29,8 +29,8 @@ class CartService(
             val gasOrder = GasOrder(
                 gasId = gasId,
                 calcOrderId = activeCart.id,
-                concentration = getDefaultConcentration(gasId),
-                temperature = 15
+                concentration = getDefaultConcentration(gasId).toDouble(),
+                temperature = 15.0
             )
             gasOrderRepository.save(gasOrder)
         }
@@ -102,7 +102,7 @@ class CartService(
         // Получаем реальные данные из базы для каждого газа в корзине
         return cartGases.map { gas ->
             val gasOrder = gasOrderRepository.findByGasIdAndCalcOrderId(gas.id, getActiveCart().id!!)
-            val concentration = gasOrder?.concentration ?: 0
+            val concentration = gasOrder?.concentration ?: 0.0
             val concentrationPercent = concentration / 100.0 // Конвертируем в проценты
 
             ru.mstu.yandex.gas.model.SimpleGasModel(
@@ -142,7 +142,7 @@ class CartService(
         return calcOrderRepository.findByUserIdAndStatusOrderByTimestampDesc(DEFAULT_USER_ID, OrderStatus.COMPLETED)
     }
 
-    private fun getActiveCart(): ru.mstu.yandex.gas.entity.CalcOrder {
+    fun getActiveCart(): ru.mstu.yandex.gas.entity.CalcOrder {
         // Ищем активную корзину (заказ со статусом DRAFT) для пользователя
         val activeCart = calcOrderRepository.findByUserIdAndStatusAndTempResultIsNull(DEFAULT_USER_ID, OrderStatus.DRAFT)
         println("CartService: getActiveCart() - found active cart: ${activeCart?.id}")
@@ -171,6 +171,159 @@ class CartService(
             4L -> 7808 // N₂: 78.08% (хранится как 7808)
             5L -> 250  // H₂O: 2.5% (хранится как 250)
             else -> 0
+        }
+    }
+
+    // Методы для API
+    fun updateOrder(orderId: Long, updateOrderDto: ru.mstu.yandex.gas.dto.UpdateOrderDto): ru.mstu.yandex.gas.entity.CalcOrder? {
+        return try {
+            val order = calcOrderRepository.findById(orderId).orElse(null)
+            if (order != null && order.status == OrderStatus.DRAFT) {
+                val updatedOrder = order.copy(description = updateOrderDto.description ?: order.description)
+                calcOrderRepository.save(updatedOrder)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            println("CartService: updateOrder($orderId) - error: ${e.message}")
+            null
+        }
+    }
+
+    fun formOrder(orderId: Long): ru.mstu.yandex.gas.entity.CalcOrder? {
+        return try {
+            val order = calcOrderRepository.findById(orderId).orElse(null)
+            if (order != null && order.status == OrderStatus.DRAFT) {
+                val formedOrder = order.copy(status = OrderStatus.COMPLETED)
+                calcOrderRepository.save(formedOrder)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            println("CartService: formOrder($orderId) - error: ${e.message}")
+            null
+        }
+    }
+
+    fun completeOrder(orderId: Long): ru.mstu.yandex.gas.entity.CalcOrder? {
+        return try {
+            val order = calcOrderRepository.findById(orderId).orElse(null)
+            if (order != null && order.status == OrderStatus.COMPLETED) {
+                // Здесь можно добавить расчет стоимости/доставки
+                val completedOrder = order.copy(
+                    tempResult = calculateTemperatureForOrder(orderId)
+                )
+                calcOrderRepository.save(completedOrder)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            println("CartService: completeOrder($orderId) - error: ${e.message}")
+            null
+        }
+    }
+
+    fun addGasToOrder(orderId: Long, gasId: Long, concentration: Double, temperature: Double): Boolean {
+        return try {
+            val order = calcOrderRepository.findById(orderId).orElse(null)
+            if (order != null && order.status == OrderStatus.DRAFT) {
+                val gasOrder = ru.mstu.yandex.gas.entity.GasOrder(
+                    gasId = gasId,
+                    calcOrderId = orderId,
+                    concentration = concentration,
+                    temperature = temperature
+                )
+                gasOrderRepository.save(gasOrder)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            println("CartService: addGasToOrder($orderId, $gasId) - error: ${e.message}")
+            false
+        }
+    }
+
+    fun updateGasInOrder(orderId: Long, gasId: Long, concentration: Double?, temperature: Double?): Boolean {
+        return try {
+            val gasOrder = gasOrderRepository.findByCalcOrderIdAndGasId(orderId, gasId)
+            if (gasOrder != null) {
+                val updatedGasOrder = gasOrder.copy(
+                    concentration = concentration ?: gasOrder.concentration,
+                    temperature = temperature ?: gasOrder.temperature
+                )
+                gasOrderRepository.save(updatedGasOrder)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            println("CartService: updateGasInOrder($orderId, $gasId) - error: ${e.message}")
+            false
+        }
+    }
+
+    fun removeGasFromOrder(orderId: Long, gasId: Long): Boolean {
+        return try {
+            val gasOrder = gasOrderRepository.findByCalcOrderIdAndGasId(orderId, gasId)
+            if (gasOrder != null) {
+                gasOrderRepository.delete(gasOrder)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            println("CartService: removeGasFromOrder($orderId, $gasId) - error: ${e.message}")
+            false
+        }
+    }
+
+    fun getOrdersWithFilter(filter: ru.mstu.yandex.gas.dto.OrderFilterDto, pageable: org.springframework.data.domain.Pageable): List<ru.mstu.yandex.gas.entity.CalcOrder> {
+        return try {
+            // Исключаем удаленные и черновики
+            val statusFilter = when (filter.status) {
+                "COMPLETED" -> OrderStatus.COMPLETED
+                else -> null
+            }
+
+            if (statusFilter != null) {
+                calcOrderRepository.findByStatusOrderByTimestampDesc(statusFilter, pageable).content
+            } else {
+                calcOrderRepository.findByStatusNotOrderByTimestampDesc(OrderStatus.DELETED, pageable).content
+            }
+        } catch (e: Exception) {
+            println("CartService: getOrdersWithFilter - error: ${e.message}")
+            emptyList()
+        }
+    }
+
+    fun getOrdersCount(filter: ru.mstu.yandex.gas.dto.OrderFilterDto): Long {
+        return try {
+            val statusFilter = when (filter.status) {
+                "COMPLETED" -> OrderStatus.COMPLETED
+                else -> null
+            }
+
+            if (statusFilter != null) {
+                calcOrderRepository.countByStatus(statusFilter)
+            } else {
+                calcOrderRepository.countByStatusNot(OrderStatus.DELETED)
+            }
+        } catch (e: Exception) {
+            println("CartService: getOrdersCount - error: ${e.message}")
+            0L
+        }
+    }
+
+    private fun calculateTemperatureForOrder(orderId: Long): Double {
+        // Простая формула расчета температуры на основе газов в заявке
+        val gasOrders = getGasOrdersForCart(orderId)
+        return if (gasOrders.isNotEmpty()) {
+            val weightedSum = gasOrders.sumOf { it.temperature * it.concentration }
+            val totalConcentration = gasOrders.sumOf { it.concentration }
+            weightedSum / totalConcentration
+        } else {
+            15.0 // Базовая температура
         }
     }
 }

@@ -1,5 +1,6 @@
 package ru.mstu.yandex.gas.repository
 
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -40,6 +41,14 @@ interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
     @Modifying
     @Query(value = "UPDATE calc_order SET status = 'DELETED' WHERE id = :orderId AND user_id = :userId", nativeQuery = true)
     fun deleteOrderByIdAndUserId(orderId: Long, userId: Long): Int
+
+    // Методы для API с пагинацией
+    fun findByStatusOrderByTimestampDesc(status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+    fun findByStatusNotOrderByTimestampDesc(status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+
+    // Методы для подсчета
+    fun countByStatus(status: OrderStatus): Long
+    fun countByStatusNot(status: OrderStatus): Long
 
     // Методы для создания записей (наследуются от JpaRepository)
     // save(entity: CalcOrder): CalcOrder

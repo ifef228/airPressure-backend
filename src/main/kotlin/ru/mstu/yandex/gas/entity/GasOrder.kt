@@ -12,20 +12,20 @@ data class GasOrder(
     @Column(name = "gas_id")
     val gasId: Long,
 
-    @Column(name = "calk_order_id")
+    @Column(name = "calc_order_id")
     val calcOrderId: Long? = null,
 
     @Column(name = "concentration", nullable = false)
-    val concentration: Int,
+    val concentration: Double,
 
     @Column(name = "temperature", nullable = false)
-    val temperature: Int,
+    val temperature: Double,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gas_id", insertable = false, updatable = false)
     val gas: Gas? = null,
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "calk_order_id", insertable = false, updatable = false)
+    @JoinColumn(name = "calc_order_id", insertable = false, updatable = false)
     val calcOrder: CalcOrder? = null
 )

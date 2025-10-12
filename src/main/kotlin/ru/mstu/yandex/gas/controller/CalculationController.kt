@@ -35,7 +35,7 @@ class PressureCalculationController(
         val gasOrders = cartService.getGasOrdersForCart(activeCart.id!!)
 
         val gasIds = gasOrders.map { it.gasId }
-        val concentrations = gasOrders.map { it.concentration / 100.0 } // Конвертируем в проценты
+        val concentrations = gasOrders.map { it.concentration } // Концентрация уже в правильном формате
         val temperatures = gasOrders.map { it.temperature }
 
         val calculatedTemperature = calculationService.calculateTemperature(gasIds, concentrations, temperatures)
@@ -53,7 +53,7 @@ class PressureCalculationController(
     fun calculateAtmosphericPressure(
         @RequestParam gasIds: List<Long>,
         @RequestParam concentrations: List<Double>,
-        @RequestParam temperatures: List<Int>,
+        @RequestParam temperatures: List<Double>,
         model: Model
     ): String {
         // Сохраняем расчет в базу данных
