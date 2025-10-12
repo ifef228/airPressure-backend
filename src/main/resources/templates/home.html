@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AtmosphericTempCalc - Главная</title>
+    <title>Расчет температуры - Газы</title>
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
     <link th:href="@{/css/styles.css}" rel="stylesheet">
 </head>
@@ -13,12 +13,12 @@
         <header class="gas_header w-full h-[164px] translate-y-[-1rem] animate-fade-in opacity-0">
             <div class="container mx-auto px-8 py-8 flex items-center gap-4">
                 <h1 class="text-4xl font-bold gas_text_primary tracking-[-0.70px] [font-family:'Inter',Helvetica]">
-                    AtmosphericTempCalc
+                    Расчет температуры
                 </h1>
                 <img
                     class="header-logo"
-                    alt="AtmosphereTemp Logo"
-                    src="https://c.animaapp.com/mfi4rqisUqRMxb/img/image-4.png"
+                    alt="Market Logo"
+                    src="http://localhost:9001/api/v1/download-shared-object/aHR0cDovLzEyNy4wLjAuMTo5MDAwL2NhcmRzL3Bob3Rvcy9kZWZhdWx0X21hcmtldC53ZWJwP1gtQW16LUFsZ29yaXRobT1BV1M0LUhNQUMtU0hBMjU2JlgtQW16LUNyZWRlbnRpYWw9SEdJOTg1QVJQNDlLVDM2QzNON1glMkYyMDI1MTAxMiUyRnVzLWVhc3QtMSUyRnMzJTJGYXdzNF9yZXF1ZXN0JlgtQW16LURhdGU9MjAyNTEwMTJUMTIwNTUyWiZYLUFtei1FeHBpcmVzPTQzMjAwJlgtQW16LVNlY3VyaXR5LVRva2VuPWV5SmhiR2NpT2lKSVV6VXhNaUlzSW5SNWNDSTZJa3BYVkNKOS5leUpoWTJObGMzTkxaWGtpT2lKSVIwazVPRFZCVWxBME9VdFVNelpETTA0M1dDSXNJbVY0Y0NJNk1UYzJNRE14TXpnME9Dd2ljR0Z5Wlc1MElqb2lZV1J0YVc0aWZRLjFxNWRfV2FmR1ZaUGpZRGZNMFROS0dvU0NHcUc5ZG1PYWF1aVZvbzVqdVlrTUVyRWZQdG1jSm80ajhFR1ZNajFPeS1scnpUdG9Nb2JNSEhkMHg5NlB3JlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZ2ZXJzaW9uSWQ9bnVsbCZYLUFtei1TaWduYXR1cmU9NGRjZWZhMzAyY2EyNGYwOTNkODdhN2YyMTE0ZjRmZjUyZjMxNjNhNTAwNzQyOWE3NWU5ZDFmNWZhY2FjMmM2Yg"
                 />
             </div>
         </header>
@@ -34,7 +34,7 @@
                                 name="search"
                                 th:value="${searchQuery}"
                                 class="w-full h-full bg-transparent border-0 px-4 placeholder:text-[#828282] placeholder:font-small-text placeholder:text-[length:var(--small-text-font-size)]"
-                                placeholder="Поиск атмосферного газа"
+                                placeholder="Поиск газа для расчета температуры"
                             />
                         </form>
                         <button class="gas_btn w-[80px] h-[80px] flex items-center justify-center">
@@ -100,8 +100,8 @@
         <div class="fixed bottom-6 right-6 z-50">
             <div class="relative">
                 <!-- Cart Icon -->
-                <div onclick="location.href='/calculation'"
-                     class="gas_cart w-[80px] h-[80px] rounded-full shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer flex items-center justify-center hover:scale-110">
+                <div th:onclick="${cartCount > 0} ? 'location.href=\'/gas-temperature-calculate\'' : null"
+                     th:class="${cartCount > 0} ? 'gas_cart w-[80px] h-[80px] rounded-full shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer flex items-center justify-center hover:scale-110' : 'gas_cart_empty w-[80px] h-[80px] rounded-full shadow-lg transition-all duration-300 flex items-center justify-center'">
                     <span class="text-3xl">🛒</span>
                 </div>
 

@@ -72,6 +72,7 @@ let cart = {
     updateCartUI: function(cartCount) {
         const cartBadge = document.getElementById('cart-badge');
         const cartCountElement = document.getElementById('cart-count');
+        const cartIcon = document.querySelector('.gas_cart, .gas_cart_empty');
 
         if (cartBadge && cartCountElement) {
             if (cartCount > 0) {
@@ -79,6 +80,25 @@ let cart = {
                 cartCountElement.textContent = cartCount;
             } else {
                 cartBadge.classList.add('hidden');
+            }
+        }
+
+        // Обновляем состояние корзины (активная/неактивная)
+        if (cartIcon) {
+            if (cartCount > 0) {
+                // Корзина активна
+                cartIcon.className = 'gas_cart w-[80px] h-[80px] rounded-full shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer flex items-center justify-center hover:scale-110';
+                cartIcon.onclick = function() {
+                    if (window.location.pathname === '/') {
+                        location.href = '/gas-temperature-calculate';
+                    } else {
+                        location.href = '/';
+                    }
+                };
+            } else {
+                // Корзина неактивна
+                cartIcon.className = 'gas_cart_empty w-[80px] h-[80px] rounded-full shadow-lg transition-all duration-300 flex items-center justify-center';
+                cartIcon.onclick = null;
             }
         }
 
@@ -168,6 +188,56 @@ function removeFromCartAndReload(gasId) {
     });
 
     console.log('=== removeFromCartAndReload END ===');
+}
+
+// Функция для очистки всей корзины с перезагрузкой страницы
+function clearCartAndReload() {
+    console.log('=== clearCartAndReload START ===');
+
+    if (confirm('Вы уверены, что хотите удалить весь заказ? Это действие нельзя отменить.')) {
+        console.log('clearCartAndReload: user confirmed, clearing cart');
+
+        fetch('/api/cart/clear', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => {
+            console.log('clearCartAndReload: response received:', response.status, response.statusText);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('clearCartAndReload: response data:', data);
+            if (data.success) {
+                // Обновляем UI корзины
+                if (window.AtmosphericTempCalc && window.AtmosphericTempCalc.cart) {
+                    window.AtmosphericTempCalc.cart.items = [];
+                    window.AtmosphericTempCalc.cart.updateCartUI(0);
+                }
+                showNotification('Заказ успешно удален');
+                console.log('clearCartAndReload: success, reloading page in 500ms');
+                // Перезагружаем страницу через небольшую задержку
+                setTimeout(() => {
+                    window.location.reload();
+                }, 500);
+            } else {
+                console.error('clearCartAndReload: server returned success=false:', data.message);
+                showNotification('Ошибка при удалении заказа: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('clearCartAndReload: catch block - error:', error);
+            showNotification('Ошибка сети при удалении заказа: ' + error.message, 'error');
+        });
+    } else {
+        console.log('clearCartAndReload: user cancelled');
+    }
+
+    console.log('=== clearCartAndReload END ===');
 }
 
 // Функция для показа уведомлений
@@ -283,7 +353,7 @@ function init() {
     document.addEventListener('click', function(e) {
         if (e.target.closest('.gas_cart')) {
             e.preventDefault();
-            window.location.href = '/calculation';
+            window.location.href = '/gas-temperature-calculate';
         }
     });
 
@@ -301,12 +371,14 @@ if (document.readyState === 'loading') {
 window.addToCart = addToCart;
 window.removeFromCart = removeFromCart;
 window.removeFromCartAndReload = removeFromCartAndReload;
+window.clearCartAndReload = clearCartAndReload;
 window.showNotification = showNotification;
 
 console.log('Functions exported to window:', {
     addToCart: typeof window.addToCart,
     removeFromCart: typeof window.removeFromCart,
     removeFromCartAndReload: typeof window.removeFromCartAndReload,
+    clearCartAndReload: typeof window.clearCartAndReload,
     showNotification: typeof window.showNotification
 });
 
@@ -316,6 +388,7 @@ window.AtmosphericTempCalc = {
     addToCart: addToCart,
     removeFromCart: removeFromCart,
     removeFromCartAndReload: removeFromCartAndReload,
+    clearCartAndReload: clearCartAndReload,
     showNotification: showNotification
 };
 

@@ -16,12 +16,12 @@
                     <span class="text-2xl">🏠</span>
                 </a>
                 <h1 class="text-4xl font-bold text-black tracking-[-0.70px] [font-family:'Inter',Helvetica]">
-                    AtmosphericTempCalc
+                    Расчет атмосферного давления
                 </h1>
                 <img
                     class="header-logo"
-                    alt="AtmosphereTemp Logo"
-                    src="https://c.animaapp.com/mfi4rqisUqRMxb/img/image-4.png"
+                    alt="Market Logo"
+                    src="http://localhost:9001/api/v1/download-shared-object/aHR0cDovLzEyNy4wLjAuMTo5MDAwL2NhcmRzL3Bob3Rvcy9kZWZhdWx0X21hcmtldC53ZWJwP1gtQW16LUFsZ29yaXRobT1BV1M0LUhNQUMtU0hBMjU2JlgtQW16LUNyZWRlbnRpYWw9SEdJOTg1QVJQNDlLVDM2QzNON1glMkYyMDI1MTAxMiUyRnVzLWVhc3QtMSUyRnMzJTJGYXdzNF9yZXF1ZXN0JlgtQW16LURhdGU9MjAyNTEwMTJUMTIwNTUyWiZYLUFtei1FeHBpcmVzPTQzMjAwJlgtQW16LVNlY3VyaXR5LVRva2VuPWV5SmhiR2NpT2lKSVV6VXhNaUlzSW5SNWNDSTZJa3BYVkNKOS5leUpoWTJObGMzTkxaWGtpT2lKSVIwazVPRFZCVWxBME9VdFVNelpETTA0M1dDSXNJbVY0Y0NJNk1UYzJNRE14TXpnME9Dd2ljR0Z5Wlc1MElqb2lZV1J0YVc0aWZRLjFxNWRfV2FmR1ZaUGpZRGZNMFROS0dvU0NHcUc5ZG1PYWF1aVZvbzVqdVlrTUVyRWZQdG1jSm80ajhFR1ZNajFPeS1scnpUdG9Nb2JNSEhkMHg5NlB3JlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZ2ZXJzaW9uSWQ9bnVsbCZYLUFtei1TaWduYXR1cmU9NGRjZWZhMzAyY2EyNGYwOTNkODdhN2YyMTE0ZjRmZjUyZjMxNjNhNTAwNzQyOWE3NWU5ZDFmNWZhY2FjMmM2Yg"
                 />
             </div>
         </header>
@@ -107,29 +107,30 @@
                                     </div>
                                 </div>
 
-                                <!-- Remove Button Section -->
-                                <div class="flex-shrink-0">
-                                    <button
-                                        class="gas_btn_secondary w-[140px] h-[60px] text-sm font-medium"
-                                        th:onclick="'removeFromCartAndReload(' + ${gas.id} + ');'"
-                                        title="Удалить из корзины">
-                                        🗑️ Удалить
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Calculate Button -->
-                    <div class="flex justify-center mt-12">
-                        <form th:action="@{/calculation/calculate}" method="post" class="inline">
+                    <!-- Action Buttons -->
+                    <div class="flex justify-center gap-6 mt-12">
+                        <!-- Calculate Button -->
+                        <form th:action="@{/gas-temperature-calculate/calculate}" method="post" class="inline">
                             <input type="hidden" th:each="gas : ${gases}" th:name="gasIds" th:value="${gas.id}" />
                             <input type="hidden" th:each="gas : ${gases}" th:name="concentrations" th:value="${gas.concentration}" />
                             <input type="hidden" th:each="gas : ${gases}" th:name="temperatures" th:value="${gas.temperature}" />
-                            <button type="submit" class="gas_btn w-[380px] h-[75px] text-xl font-semibold">
+                            <button type="submit" class="gas_btn w-[300px] h-[75px] text-xl font-semibold">
                                 🌡️ Рассчитать температуру атмосферы
                             </button>
                         </form>
+
+                        <!-- Clear Order Button -->
+                        <button
+                            type="button"
+                            class="bg-red-500 hover:bg-red-600 text-white w-[200px] h-[75px] text-lg font-semibold rounded-lg shadow-lg transition-all duration-300 hover:shadow-xl"
+                            onclick="clearCartAndReload()"
+                            title="Удалить весь заказ">
+                            🗑️ Удалить заказ
+                        </button>
                     </div>
                 </div>
             </div>
@@ -139,8 +140,8 @@
         <div class="fixed bottom-6 right-6 z-50">
             <div class="relative">
                 <!-- Cart Icon -->
-                <div onclick="location.href='/'"
-                     class="gas_cart w-[80px] h-[80px] rounded-full shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer flex items-center justify-center hover:scale-110">
+                <div th:onclick="${gasesCount > 0} ? 'location.href=\'/\'' : null"
+                     th:class="${gasesCount > 0} ? 'gas_cart w-[80px] h-[80px] rounded-full shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer flex items-center justify-center hover:scale-110' : 'gas_cart_empty w-[80px] h-[80px] rounded-full shadow-lg transition-all duration-300 flex items-center justify-center'">
                     <span class="text-3xl">🛒</span>
                 </div>
 

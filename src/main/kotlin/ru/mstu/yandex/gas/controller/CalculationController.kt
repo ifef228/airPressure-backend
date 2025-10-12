@@ -11,22 +11,23 @@ import ru.mstu.yandex.gas.service.CartService
 import ru.mstu.yandex.gas.service.CalculationService
 
 @Controller
-@RequestMapping("/calculation")
-class CalculationController(
+@RequestMapping("/gas-temperature-calculate")
+class PressureCalculationController(
     private val gasService: GasService,
     private val cartService: CartService,
     private val calculationService: CalculationService
 ) {
 
+    // GET - Страница расчета атмосферного давления
     @GetMapping
-    fun calculationPage(model: Model): String {
+    fun pressureCalculationPage(model: Model): String {
         val orderGases = cartService.getCartGases(gasService)
 
         if (orderGases.isEmpty()) {
-            model.addAttribute("message", "Корзина пуста. Добавьте газы для расчета.")
+            model.addAttribute("message", "Заявка пуста. Добавьте газы для расчета атмосферного давления.")
             model.addAttribute("cartCount", cartService.getCartItemsCount())
             model.addAttribute("temperature", null) // Явно устанавливаем null
-            return "calculation-result"
+            return "gas-temperature-calculate-result"
         }
 
         // Получаем реальные данные из базы для расчета
@@ -44,11 +45,12 @@ class CalculationController(
         model.addAttribute("gasesCount", orderGases.size)
         model.addAttribute("cartCount", cartService.getCartItemsCount())
 
-        return "calculation"
+        return "gas-temperature-calculate"
     }
 
+    // POST - Выполнение расчета атмосферного давления
     @PostMapping("/calculate")
-    fun calculateTemperature(
+    fun calculateAtmosphericPressure(
         @RequestParam gasIds: List<Long>,
         @RequestParam concentrations: List<Double>,
         @RequestParam temperatures: List<Int>,
@@ -65,10 +67,10 @@ class CalculationController(
         // Очищаем корзину после расчета
         cartService.clearCart()
 
-        model.addAttribute("message", "Расчет завершен успешно! Результат сохранен в системе.")
+        model.addAttribute("message", "Расчет атмосферного давления завершен успешно! Результат сохранен в системе.")
         model.addAttribute("calcOrderId", calcOrder.id)
         model.addAttribute("temperature", calcOrder.tempResult)
 
-        return "calculation-result"
+        return "gas-temperature-calculate-result"
     }
 }

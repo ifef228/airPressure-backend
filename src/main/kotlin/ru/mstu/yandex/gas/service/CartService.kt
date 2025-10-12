@@ -3,6 +3,7 @@ package ru.mstu.yandex.gas.service
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.mstu.yandex.gas.entity.GasOrder
+import ru.mstu.yandex.gas.entity.OrderStatus
 import ru.mstu.yandex.gas.repository.GasOrderRepository
 import ru.mstu.yandex.gas.repository.CalcOrderRepository
 import java.time.LocalDateTime
@@ -122,9 +123,28 @@ class CartService(
         return gasOrderRepository.findByCalcOrderId(calcOrderId)
     }
 
+    @Transactional
+    fun deleteOrder(orderId: Long): Boolean {
+        return try {
+            val deletedCount = calcOrderRepository.deleteOrderByIdAndUserId(orderId, DEFAULT_USER_ID)
+            deletedCount > 0
+        } catch (e: Exception) {
+            println("CartService: deleteOrder($orderId) - error: ${e.message}")
+            false
+        }
+    }
+
+    fun getOrderById(orderId: Long): ru.mstu.yandex.gas.entity.CalcOrder? {
+        return calcOrderRepository.findById(orderId).orElse(null)
+    }
+
+    fun getUserOrders(): List<ru.mstu.yandex.gas.entity.CalcOrder> {
+        return calcOrderRepository.findByUserIdAndStatusOrderByTimestampDesc(DEFAULT_USER_ID, OrderStatus.COMPLETED)
+    }
+
     private fun getActiveCart(): ru.mstu.yandex.gas.entity.CalcOrder {
-        // Ищем активную корзину (заказ без результата) для пользователя
-        val activeCart = calcOrderRepository.findByUserIdAndTempResultIsNull(DEFAULT_USER_ID)
+        // Ищем активную корзину (заказ со статусом DRAFT) для пользователя
+        val activeCart = calcOrderRepository.findByUserIdAndStatusAndTempResultIsNull(DEFAULT_USER_ID, OrderStatus.DRAFT)
         println("CartService: getActiveCart() - found active cart: ${activeCart?.id}")
 
         return activeCart ?: run {
@@ -132,7 +152,9 @@ class CartService(
             val newCart = ru.mstu.yandex.gas.entity.CalcOrder(
                 userId = DEFAULT_USER_ID,
                 tempResult = null,
-                timestamp = LocalDateTime.now()
+                timestamp = LocalDateTime.now(),
+                status = OrderStatus.DRAFT,
+                description = "Корзина для расчета атмосферного давления"
             )
             // Сохраняем в базу и возвращаем с реальным ID
             val savedCart = calcOrderRepository.save(newCart)

@@ -20,6 +20,13 @@ data class CalcOrder(
     @Column(name = "timestamp", nullable = false)
     val timestamp: LocalDateTime,
 
+    @Column(name = "status", nullable = false)
+    @Enumerated(EnumType.STRING)
+    val status: OrderStatus = OrderStatus.DRAFT,
+
+    @Column(name = "description", length = 500)
+    val description: String? = null,
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
     val user: User? = null,
@@ -27,3 +34,9 @@ data class CalcOrder(
     @OneToMany(mappedBy = "calcOrder", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)
     val gasOrders: List<GasOrder> = emptyList()
 )
+
+enum class OrderStatus {
+    DRAFT,      // Черновик (корзина)
+    COMPLETED,  // Завершен
+    DELETED     // Удален
+}

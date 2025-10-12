@@ -3,6 +3,7 @@ package ru.mstu.yandex.gas.service
 import org.springframework.stereotype.Service
 import ru.mstu.yandex.gas.entity.CalcOrder
 import ru.mstu.yandex.gas.entity.GasOrder
+import ru.mstu.yandex.gas.entity.OrderStatus
 import ru.mstu.yandex.gas.repository.CalcOrderRepository
 import ru.mstu.yandex.gas.repository.GasOrderRepository
 import ru.mstu.yandex.gas.repository.GasRepository
@@ -76,7 +77,9 @@ class CalculationService(
         val calcOrder = CalcOrder(
             userId = userId ?: 4L, // По умолчанию пользователь с ID = 4
             tempResult = BigDecimal.valueOf(calculateTemperature(gasIds, concentrations, temperatures)),
-            timestamp = LocalDateTime.now()
+            timestamp = LocalDateTime.now(),
+            status = OrderStatus.COMPLETED,
+            description = "Расчет атмосферного давления от ${LocalDateTime.now().toLocalDate()}"
         )
 
         val savedCalcOrder = calcOrderRepository.save(calcOrder)

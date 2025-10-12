@@ -15,8 +15,9 @@ class HomeController(
     private val cartService: CartService
 ) {
 
+    // GET - Поиск и получение газов для расчета атмосферного давления
     @GetMapping
-    fun home(
+    fun getAtmosphericGases(
         @RequestParam(required = false) search: String?,
         model: Model
     ): String {

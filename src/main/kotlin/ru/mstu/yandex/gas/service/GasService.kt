@@ -19,7 +19,7 @@ class GasService(
                 name = gas.name,
                 concentration = getConcentrationForGas(gas.id ?: 0L),
                 temperature = "15°C",
-                image = getImageForGas(gas.id ?: 0L)
+                image = gas.imageUrl ?: ""
             )
         }
     }
@@ -33,7 +33,7 @@ class GasService(
             fullName = getFullNameForGas(gas.id ?: 0L),
             concentration = getConcentrationForGas(gas.id ?: 0L),
             temperature = "15°C",
-            image = getImageForGas(gas.id ?: 0L),
+            image = gas.imageUrl ?: "",
             description = gas.detailedDescription,
             numericalValues = getNumericalValuesForGas(gas.id ?: 0L),
             properties = getPropertiesForGas(gas.id ?: 0L),
@@ -50,7 +50,7 @@ class GasService(
                 name = gas.name,
                 concentration = getConcentrationForGas(gas.id ?: 0L),
                 temperature = "15°C",
-                image = getImageForGas(gas.id ?: 0L)
+                image = gas.imageUrl ?: ""
             )
         }
     }
@@ -66,16 +66,6 @@ class GasService(
         }
     }
 
-    private fun getImageForGas(gasId: Long): String {
-        return when (gasId) {
-            1L -> "https://c.animaapp.com/mfi4rqisUqRMxb/img/image-5.png" // CO₂
-            2L -> "https://c.animaapp.com/mfi4rqisUqRMxb/img/image-12.png" // O₂
-            3L -> "https://c.animaapp.com/mfi4rqisUqRMxb/img/image-13.png" // Ar
-            4L -> "https://c.animaapp.com/mfi4rqisUqRMxb/img/image-14.png" // N₂
-            5L -> "https://c.animaapp.com/mfi4rqisUqRMxb/img/image-15.png" // H₂O
-            else -> "https://c.animaapp.com/mfi4rqisUqRMxb/img/image-5.png"
-        }
-    }
 
     private fun getFullNameForGas(gasId: Long): String {
         return when (gasId) {
@@ -168,6 +158,36 @@ class GasService(
                 "Сельское хозяйство"
             )
             else -> emptyList()
+        }
+    }
+
+    // Метод для обновления URL изображения газа
+    fun updateGasImageUrl(gasId: Long, imageUrl: String): Boolean {
+        return try {
+            val gas = gasRepository.findById(gasId).orElse(null)
+            if (gas != null) {
+                val updatedGas = gas.copy(imageUrl = imageUrl)
+                gasRepository.save(updatedGas)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            println("GasService: updateGasImageUrl($gasId, $imageUrl) - error: ${e.message}")
+            false
+        }
+    }
+
+    // Метод для получения всех газов с их изображениями
+    fun getAllGasesWithImages(): List<Map<String, Any>> {
+        return gasRepository.findAll().map { gas ->
+            mapOf(
+                "id" to (gas.id ?: 0L),
+                "name" to gas.name,
+                "formula" to gas.formula,
+                "imageUrl" to (gas.imageUrl ?: ""),
+                "hasCustomImage" to (gas.imageUrl != null)
+            )
         }
     }
 }
