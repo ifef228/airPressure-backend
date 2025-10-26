@@ -14,7 +14,7 @@
             <div class="max-w-7xl mx-auto flex items-center justify-between">
                 <h1 class="text-2xl font-bold gas_text_primary">Заявки на расчет атмосферного давления</h1>
                 <div class="flex space-x-4">
-                    <a href="/pressure-orders/current" class="gas_btn px-4 py-2 rounded-lg">Текущая заявка</a>
+                    <a href="/gas-pressure-orders/current" class="gas_btn px-4 py-2 rounded-lg">Текущая заявка</a>
                     <a href="/" class="gas_btn_secondary px-4 py-2 rounded-lg">← К газам</a>
                 </div>
             </div>
@@ -56,9 +56,9 @@
                             </div>
                         </div>
                         <div class="flex space-x-3">
-                            <a th:href="@{/pressure-orders/{id}(id=${order.id})}"
+                            <a th:href="@{/gas-pressure-orders/{id}(id=${order.id})}"
                                class="gas_btn_secondary px-4 py-2 rounded-lg text-sm">Просмотр</a>
-                            <form th:action="@{/pressure-orders/{id}/delete(id=${order.id})}" method="post" class="inline">
+                            <form th:action="@{/gas-pressure-orders/{id}/delete(id=${order.id})}" method="post" class="inline">
                                 <button type="submit"
                                         class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm transition-colors"
                                         onclick="return confirm('Вы уверены, что хотите удалить эту заявку?')">
