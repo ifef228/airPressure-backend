@@ -18,13 +18,13 @@ class HomeController(
     // GET - Поиск и получение газов для расчета атмосферного давления
     @GetMapping
     fun getAtmosphericGases(
-        @RequestParam(required = false) search: String?,
+        @RequestParam(required = false) gas_search: String?,
         model: Model
     ): String {
-        val gases = if (search.isNullOrBlank()) {
+        val gases = if (gas_search.isNullOrBlank()) {
             gasService.getAllGases()
         } else {
-            gasService.searchGases(search)
+            gasService.searchGases(gas_search)
         }
 
         // Добавляем информацию о состоянии корзины для каждого газа
@@ -36,7 +36,7 @@ class HomeController(
         }
 
         model.addAttribute("gasesWithCartStatus", gasesWithCartStatus)
-        model.addAttribute("searchQuery", search ?: "")
+        model.addAttribute("searchQuery", gas_search ?: "")
         model.addAttribute("cartCount", cartService.getCartItemsCount())
 
         return "home"

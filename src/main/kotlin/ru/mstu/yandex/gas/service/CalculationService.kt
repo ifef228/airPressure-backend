@@ -17,7 +17,7 @@ class CalculationService(
     private val gasRepository: GasRepository
 ) {
 
-    fun calculateTemperature(gasIds: List<Long>, concentrations: List<Double>, temperatures: List<Int>): Double {
+    fun calculateTemperature(gasIds: List<Long>, concentrations: List<Double>, temperatures: List<Double>): Double {
         // Базовая температура атмосферы (15°C)
         var atmosphericTemperature = 15.0
 
@@ -71,12 +71,12 @@ class CalculationService(
         userId: Long?,
         gasIds: List<Long>,
         concentrations: List<Double>,
-        temperatures: List<Int>
+        temperatures: List<Double>
     ): CalcOrder {
         // Создаем заказ на расчет
         val calcOrder = CalcOrder(
             userId = userId ?: 4L, // По умолчанию пользователь с ID = 4
-            tempResult = BigDecimal.valueOf(calculateTemperature(gasIds, concentrations, temperatures)),
+            tempResult = calculateTemperature(gasIds, concentrations, temperatures),
             timestamp = LocalDateTime.now(),
             status = OrderStatus.COMPLETED,
             description = "Расчет атмосферного давления от ${LocalDateTime.now().toLocalDate()}"
@@ -87,12 +87,12 @@ class CalculationService(
         // Создаем записи для каждого газа
         gasIds.forEachIndexed { index, gasId ->
             val concentration = concentrations.getOrNull(index) ?: 0.0
-            val temperature = temperatures.getOrNull(index) ?: 15
+            val temperature = temperatures.getOrNull(index) ?: 15.0
 
             val gasOrder = GasOrder(
                 gasId = gasId,
                 calcOrderId = savedCalcOrder.id!!, // Теперь ID точно не null
-                concentration = concentration.toInt(),
+                concentration = concentration,
                 temperature = temperature
             )
 

@@ -1,7 +1,6 @@
 package ru.mstu.yandex.gas.entity
 
 import jakarta.persistence.*
-import java.math.BigDecimal
 import java.time.LocalDateTime
 
 @Entity
@@ -14,8 +13,8 @@ data class CalcOrder(
     @Column(name = "user_id")
     val userId: Long? = null,
 
-    @Column(name = "temp_result", precision = 10, scale = 2)
-    val tempResult: BigDecimal? = null,
+    @Column(name = "temp_result")
+    val tempResult: Double? = null,
 
     @Column(name = "timestamp", nullable = false)
     val timestamp: LocalDateTime,
