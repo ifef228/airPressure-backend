@@ -19,8 +19,10 @@ interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
     fun findByUserIdAndStatus(userId: Long, status: OrderStatus): List<CalcOrder>
     fun findByUserIdAndStatusOrderByTimestampDesc(userId: Long, status: OrderStatus): List<CalcOrder>
 
-    // Поиск активной корзины (черновик) - возвращает одну запись
+    // Поиск активной корзины (черновик)
     fun findByUserIdAndStatusAndTempResultIsNull(userId: Long, status: OrderStatus): CalcOrder?
+    // Безопасный вариант: взять самый поздний черновик, если их несколько
+    fun findTopByUserIdAndStatusAndTempResultIsNullOrderByTimestampDesc(userId: Long, status: OrderStatus): CalcOrder?
 
     @Query("SELECT co FROM CalcOrder co WHERE co.tempResult BETWEEN :minTemp AND :maxTemp")
     fun findByTempResultRange(minTemp: BigDecimal, maxTemp: BigDecimal): List<CalcOrder>

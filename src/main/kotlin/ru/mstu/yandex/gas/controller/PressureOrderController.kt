@@ -7,7 +7,7 @@ import ru.mstu.yandex.gas.service.CartService
 import ru.mstu.yandex.gas.service.GasService
 
 @Controller
-@RequestMapping("/pressure-orders")
+@RequestMapping("/gas-pressure-orders")
 class PressureOrderController(
     private val cartService: CartService,
     private val gasService: GasService
@@ -69,6 +69,6 @@ class PressureOrderController(
             model.addAttribute("error", "Ошибка при удалении заявки")
         }
 
-        return "redirect:/pressure-orders"
+        return "redirect:/gas-pressure-orders"
     }
 }

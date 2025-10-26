@@ -144,7 +144,14 @@ class CartService(
 
     fun getActiveCart(): ru.mstu.yandex.gas.entity.CalcOrder {
         // Ищем активную корзину (заказ со статусом DRAFT) для пользователя
-        val activeCart = calcOrderRepository.findByUserIdAndStatusAndTempResultIsNull(DEFAULT_USER_ID, OrderStatus.DRAFT)
+        // Сначала пробуем безопасный метод: берём самый поздний черновик
+        val activeCart = calcOrderRepository.findTopByUserIdAndStatusAndTempResultIsNullOrderByTimestampDesc(
+            DEFAULT_USER_ID,
+            OrderStatus.DRAFT
+        ) ?: calcOrderRepository.findByUserIdAndStatusAndTempResultIsNull(
+            DEFAULT_USER_ID,
+            OrderStatus.DRAFT
+        )
         println("CartService: getActiveCart() - found active cart: ${activeCart?.id}")
 
         return activeCart ?: run {
