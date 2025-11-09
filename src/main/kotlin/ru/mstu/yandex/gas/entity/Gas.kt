@@ -18,7 +18,7 @@ data class Gas(
     @Column(name = "detailed_description", nullable = false)
     val detailedDescription: String,
 
-    @Column(name = "image_url", length = 500)
+    @Column(name = "image_url", length = 500, nullable = true, insertable = false, updatable = true)
     val imageUrl: String? = null,
 
     @OneToMany(mappedBy = "gas", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)

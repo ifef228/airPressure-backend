@@ -1,5 +1,6 @@
 package ru.mstu.yandex.gas.repository
 
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -18,8 +19,10 @@ interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
     fun findByUserIdAndStatus(userId: Long, status: OrderStatus): List<CalcOrder>
     fun findByUserIdAndStatusOrderByTimestampDesc(userId: Long, status: OrderStatus): List<CalcOrder>
 
-    // Поиск активной корзины (черновик) - возвращает одну запись
+    // Поиск активной корзины (черновик)
     fun findByUserIdAndStatusAndTempResultIsNull(userId: Long, status: OrderStatus): CalcOrder?
+    // Безопасный вариант: взять самый поздний черновик, если их несколько
+    fun findTopByUserIdAndStatusAndTempResultIsNullOrderByTimestampDesc(userId: Long, status: OrderStatus): CalcOrder?
 
     @Query("SELECT co FROM CalcOrder co WHERE co.tempResult BETWEEN :minTemp AND :maxTemp")
     fun findByTempResultRange(minTemp: BigDecimal, maxTemp: BigDecimal): List<CalcOrder>
@@ -40,6 +43,22 @@ interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
     @Modifying
     @Query(value = "UPDATE calc_order SET status = 'DELETED' WHERE id = :orderId AND user_id = :userId", nativeQuery = true)
     fun deleteOrderByIdAndUserId(orderId: Long, userId: Long): Int
+
+    // Методы для API с пагинацией
+    fun findByStatusOrderByTimestampDesc(status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+    fun findByStatusNotOrderByTimestampDesc(status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+
+    // Методы для получения заявок пользователя с пагинацией
+    fun findByUserIdAndStatusOrderByTimestampDesc(userId: Long, status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+    fun findByUserIdAndStatusNotOrderByTimestampDesc(userId: Long, status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+
+    // Методы для подсчета
+    fun countByStatus(status: OrderStatus): Long
+    fun countByStatusNot(status: OrderStatus): Long
+
+    // Методы для подсчета заявок пользователя
+    fun countByUserIdAndStatus(userId: Long, status: OrderStatus): Long
+    fun countByUserIdAndStatusNot(userId: Long, status: OrderStatus): Long
 
     // Методы для создания записей (наследуются от JpaRepository)
     // save(entity: CalcOrder): CalcOrder

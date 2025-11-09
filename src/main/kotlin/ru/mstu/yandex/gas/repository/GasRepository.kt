@@ -1,5 +1,6 @@
 package ru.mstu.yandex.gas.repository
 
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
@@ -19,6 +20,20 @@ interface GasRepository : JpaRepository<Gas, Long> {
 
     @Query("SELECT g FROM Gas g ORDER BY g.formula ASC")
     fun findAllOrderByFormula(): List<Gas>
+
+    // Методы для API с пагинацией
+    fun findByNameContainingIgnoreCase(name: String, pageable: Pageable): org.springframework.data.domain.Page<Gas>
+    fun findByFormulaContainingIgnoreCase(formula: String, pageable: Pageable): org.springframework.data.domain.Page<Gas>
+    fun findByNameContainingIgnoreCaseAndFormulaContainingIgnoreCase(
+        name: String,
+        formula: String,
+        pageable: Pageable
+    ): org.springframework.data.domain.Page<Gas>
+
+    // Методы для подсчета
+    fun countByNameContainingIgnoreCase(name: String): Long
+    fun countByFormulaContainingIgnoreCase(formula: String): Long
+    fun countByNameContainingIgnoreCaseAndFormulaContainingIgnoreCase(name: String, formula: String): Long
 
     // Методы для создания записей (наследуются от JpaRepository)
     // save(entity: Gas): Gas

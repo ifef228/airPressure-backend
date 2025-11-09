@@ -41,6 +41,10 @@ class GasService(
         )
     }
 
+    fun getGasEntityById(id: Long): ru.mstu.yandex.gas.entity.Gas? {
+        return gasRepository.findById(id).orElse(null)
+    }
+
     fun searchGases(query: String): List<SimpleGasModel> {
         if (query.isBlank()) return getAllGases()
 
@@ -188,6 +192,49 @@ class GasService(
                 "imageUrl" to (gas.imageUrl ?: ""),
                 "hasCustomImage" to (gas.imageUrl != null)
             )
+        }
+    }
+
+    // Методы для API
+    fun saveGas(gas: ru.mstu.yandex.gas.entity.Gas): ru.mstu.yandex.gas.entity.Gas {
+        return gasRepository.save(gas)
+    }
+
+    fun deleteGas(gasId: Long) {
+        gasRepository.deleteById(gasId)
+    }
+
+    fun getAllGasesWithFilter(filter: ru.mstu.yandex.gas.dto.GasFilterDto, pageable: org.springframework.data.domain.Pageable): List<ru.mstu.yandex.gas.entity.Gas> {
+        return when {
+            !filter.name.isNullOrBlank() && !filter.formula.isNullOrBlank() -> {
+                gasRepository.findByNameContainingIgnoreCaseAndFormulaContainingIgnoreCase(filter.name, filter.formula, pageable).content
+            }
+            !filter.name.isNullOrBlank() -> {
+                gasRepository.findByNameContainingIgnoreCase(filter.name, pageable).content
+            }
+            !filter.formula.isNullOrBlank() -> {
+                gasRepository.findByFormulaContainingIgnoreCase(filter.formula, pageable).content
+            }
+            else -> {
+                gasRepository.findAll(pageable).content
+            }
+        }
+    }
+
+    fun getGasesCount(filter: ru.mstu.yandex.gas.dto.GasFilterDto): Long {
+        return when {
+            !filter.name.isNullOrBlank() && !filter.formula.isNullOrBlank() -> {
+                gasRepository.countByNameContainingIgnoreCaseAndFormulaContainingIgnoreCase(filter.name, filter.formula)
+            }
+            !filter.name.isNullOrBlank() -> {
+                gasRepository.countByNameContainingIgnoreCase(filter.name)
+            }
+            !filter.formula.isNullOrBlank() -> {
+                gasRepository.countByFormulaContainingIgnoreCase(filter.formula)
+            }
+            else -> {
+                gasRepository.count()
+            }
         }
     }
 }

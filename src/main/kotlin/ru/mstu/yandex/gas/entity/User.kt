@@ -9,12 +9,21 @@ data class User(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,
 
-    @Column(name = "password", nullable = false, length = 256)
-    val password: String,
-
-    @Column(name = "login", nullable = false, length = 256)
+    @Column(name = "login", nullable = false, unique = true, length = 50)
     val login: String,
 
-    @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)
-    val calcOrders: List<CalcOrder> = emptyList()
+    @Column(name = "password", nullable = false, length = 255)
+    val password: String,
+
+    @Column(name = "email", length = 100)
+    val email: String? = null,
+
+    @Column(name = "first_name", length = 100)
+    val firstName: String? = null,
+
+    @Column(name = "last_name", length = 100)
+    val lastName: String? = null,
+
+    @Column(name = "role", length = 128)
+    val role: String? = null
 )
