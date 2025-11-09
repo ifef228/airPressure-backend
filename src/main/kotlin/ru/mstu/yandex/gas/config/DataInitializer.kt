@@ -57,7 +57,8 @@ class DataInitializer(
             val user = User(
                 id = 4L,
                 login = "default_user",
-                password = "password123"
+                password = "password123",
+                role = "USER"
             )
             userRepository.save(user)
             println("✅ Пользователь с ID = 4 создан")

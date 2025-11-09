@@ -22,5 +22,8 @@ data class User(
     val firstName: String? = null,
 
     @Column(name = "last_name", length = 100)
-    val lastName: String? = null
+    val lastName: String? = null,
+
+    @Column(name = "role", length = 128)
+    val role: String? = null
 )

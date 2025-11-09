@@ -9,7 +9,7 @@ import java.util.*
 import java.util.concurrent.TimeUnit
 
 @Service
-class MinioService(
+class GasMinioService(
     @Value("\${minio.endpoint:http://localhost:9000}")
     private val endpoint: String,
 

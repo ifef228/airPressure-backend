@@ -6,13 +6,13 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import ru.mstu.yandex.gas.service.GasService
-import ru.mstu.yandex.gas.service.CartService
+import ru.mstu.yandex.gas.service.GasCartService
 
 @Controller
 @RequestMapping("/")
-class HomeController(
+class GasHomeController(
     private val gasService: GasService,
-    private val cartService: CartService
+    private val cartService: GasCartService
 ) {
 
     // GET - Поиск и получение газов для расчета атмосферного давления

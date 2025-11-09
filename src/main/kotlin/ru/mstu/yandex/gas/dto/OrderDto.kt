@@ -1,5 +1,8 @@
 package ru.mstu.yandex.gas.dto
 
+import jakarta.validation.constraints.DecimalMax
+import jakarta.validation.constraints.DecimalMin
+import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import ru.mstu.yandex.gas.entity.OrderStatus
 import java.time.LocalDateTime
@@ -66,8 +69,17 @@ data class CartIconDto(
  * DTO для добавления услуги в заявку
  */
 data class AddGasToOrderDto(
+    @field:NotNull(message = "ID газа обязателен")
     val gasId: Long,
+
+    @field:NotNull(message = "Концентрация обязательна")
+    @field:DecimalMin(value = "0.0", message = "Концентрация не может быть отрицательной")
+    @field:DecimalMax(value = "100.0", message = "Концентрация не может превышать 100%")
     val concentration: Double,
+
+    @field:NotNull(message = "Температура обязательна")
+    @field:DecimalMin(value = "-273.15", message = "Температура не может быть ниже абсолютного нуля")
+    @field:DecimalMax(value = "1000.0", message = "Температура не может превышать 1000°C")
     val temperature: Double
 )
 
@@ -75,6 +87,11 @@ data class AddGasToOrderDto(
  * DTO для обновления связи газ-заявка
  */
 data class UpdateGasOrderDto(
+    @field:DecimalMin(value = "0.0", message = "Концентрация не может быть отрицательной")
+    @field:DecimalMax(value = "100.0", message = "Концентрация не может превышать 100%")
     val concentration: Double? = null,
+
+    @field:DecimalMin(value = "-273.15", message = "Температура не может быть ниже абсолютного нуля")
+    @field:DecimalMax(value = "1000.0", message = "Температура не может превышать 1000°C")
     val temperature: Double? = null
 )

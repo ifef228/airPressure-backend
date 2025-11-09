@@ -23,7 +23,10 @@ data class RegisterUserDto(
     val firstName: String? = null,
 
     @field:Size(max = 100, message = "Фамилия не должна превышать 100 символов")
-    val lastName: String? = null
+    val lastName: String? = null,
+
+    @field:Size(max = 128, message = "Роль не должна превышать 128 символов")
+    val role: String? = null
 )
 
 /**
@@ -48,7 +51,10 @@ data class UpdateUserDto(
     val firstName: String? = null,
 
     @field:Size(max = 100, message = "Фамилия не должна превышать 100 символов")
-    val lastName: String? = null
+    val lastName: String? = null,
+
+    @field:Size(max = 128, message = "Роль не должна превышать 128 символов")
+    val role: String? = null
 )
 
 /**
@@ -60,6 +66,7 @@ data class UserResponseDto(
     val email: String? = null,
     val firstName: String? = null,
     val lastName: String? = null,
+    val role: String? = null,
     val createdAt: String? = null
 )
 

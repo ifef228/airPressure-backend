@@ -3,12 +3,12 @@ package ru.mstu.yandex.gas.controller
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
-import ru.mstu.yandex.gas.service.CartService
+import ru.mstu.yandex.gas.service.GasCartService
 
 @Controller
 @RequestMapping("/api/cart")
-class PressureCartController(
-    private val cartService: CartService
+class GasCartController(
+    private val cartService: GasCartService
 ) {
 
     // POST - Добавление газа в заявку на расчет атмосферного давления

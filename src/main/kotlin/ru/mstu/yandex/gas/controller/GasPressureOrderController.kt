@@ -3,13 +3,13 @@ package ru.mstu.yandex.gas.controller
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
-import ru.mstu.yandex.gas.service.CartService
+import ru.mstu.yandex.gas.service.GasCartService
 import ru.mstu.yandex.gas.service.GasService
 
 @Controller
 @RequestMapping("/gas-pressure-orders")
-class PressureOrderController(
-    private val cartService: CartService,
+class GasPressureOrderController(
+    private val cartService: GasCartService,
     private val gasService: GasService
 ) {
 

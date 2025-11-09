@@ -11,7 +11,7 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 
 @Service
-class CalculationService(
+class GasCalculationService(
     private val calcOrderRepository: CalcOrderRepository,
     private val gasOrderRepository: GasOrderRepository,
     private val gasRepository: GasRepository

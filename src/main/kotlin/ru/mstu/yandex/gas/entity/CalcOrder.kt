@@ -36,6 +36,8 @@ data class CalcOrder(
 
 enum class OrderStatus {
     DRAFT,      // Черновик (корзина)
-    COMPLETED,  // Завершен
+    FORMED,     // Сформирован (ожидает модерации)
+    COMPLETED,  // Завершен (одобрен)
+    CANCELLED,  // Отклонен
     DELETED     // Удален
 }

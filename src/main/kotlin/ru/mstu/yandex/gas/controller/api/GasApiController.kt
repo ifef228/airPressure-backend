@@ -9,13 +9,16 @@ import org.springframework.web.bind.annotation.*
 import ru.mstu.yandex.gas.dto.*
 import ru.mstu.yandex.gas.entity.Gas
 import ru.mstu.yandex.gas.service.GasService
-import ru.mstu.yandex.gas.service.MinioService
+import ru.mstu.yandex.gas.service.GasMinioService
+import io.swagger.v3.oas.annotations.security.SecurityRequirement
+import ru.mstu.yandex.gas.util.RoleUtils
 
 @RestController
 @RequestMapping("/api/gases")
 class GasApiController(
     private val gasService: GasService,
-    private val minioService: MinioService
+    private val minioService: GasMinioService,
+    private val roleUtils: RoleUtils
 ) {
 
     /**
@@ -89,12 +92,16 @@ class GasApiController(
         }
     }
 
-    /**
-     * POST /api/gases - Добавить новую услугу (без изображения)
-     */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
-    fun createGas(@Valid @RequestBody createGasDto: CreateGasDto): ResponseEntity<ApiResponse<GasResponseDto>> {
+    fun createGas(@RequestHeader("Authorization", required = false) token: String?,
+                  @Valid @RequestBody createGasDto: CreateGasDto): ResponseEntity<ApiResponse<GasResponseDto>> {
         try {
+            val moderatorCheck = roleUtils.checkModeratorRole(token)
+            if (moderatorCheck != null) {
+                @Suppress("UNCHECKED_CAST")
+                return moderatorCheck as ResponseEntity<ApiResponse<GasResponseDto>>
+            }
             val gas = Gas(
                 name = createGasDto.name,
                 formula = createGasDto.formula,
@@ -122,13 +129,17 @@ class GasApiController(
         }
     }
 
-    /**
-     * PUT /api/gases/{id} - Изменить услугу
-     */
+    @SecurityRequirement(name = "bearerAuth")
     @PutMapping("/{id}")
     fun updateGas(@PathVariable id: Long,
+                  @RequestHeader("Authorization", required = false) token: String?,
                   @Valid @RequestBody updateGasDto: UpdateGasDto): ResponseEntity<ApiResponse<GasResponseDto>> {
         try {
+            val moderatorCheck = roleUtils.checkModeratorRole(token)
+            if (moderatorCheck != null) {
+                @Suppress("UNCHECKED_CAST")
+                return moderatorCheck as ResponseEntity<ApiResponse<GasResponseDto>>
+            }
             val existingGas = gasService.getGasEntityById(id)
             if (existingGas == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -161,12 +172,16 @@ class GasApiController(
         }
     }
 
-    /**
-     * DELETE /api/gases/{id} - Удалить услугу (включая изображение)
-     */
+    @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/{id}")
-    fun deleteGas(@PathVariable id: Long): ResponseEntity<ApiResponse<String>> {
+    fun deleteGas(@PathVariable id: Long,
+                  @RequestHeader("Authorization", required = false) token: String?): ResponseEntity<ApiResponse<String>> {
         try {
+            val moderatorCheck = roleUtils.checkModeratorRole(token)
+            if (moderatorCheck != null) {
+                @Suppress("UNCHECKED_CAST")
+                return moderatorCheck as ResponseEntity<ApiResponse<String>>
+            }
             val gas = gasService.getGasEntityById(id)
             if (gas == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -188,13 +203,17 @@ class GasApiController(
         }
     }
 
-    /**
-     * POST /api/gases/{id}/image - Добавить изображение к услуге по ссылке
-     */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/{id}/image")
     fun addGasImageUrl(@PathVariable id: Long,
+                       @RequestHeader("Authorization", required = false) token: String?,
                        @Valid @RequestBody addImageUrlDto: AddImageUrlDto): ResponseEntity<ApiResponse<String>> {
         try {
+            val moderatorCheck = roleUtils.checkModeratorRole(token)
+            if (moderatorCheck != null) {
+                @Suppress("UNCHECKED_CAST")
+                return moderatorCheck as ResponseEntity<ApiResponse<String>>
+            }
             val gas = gasService.getGasEntityById(id)
             if (gas == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)

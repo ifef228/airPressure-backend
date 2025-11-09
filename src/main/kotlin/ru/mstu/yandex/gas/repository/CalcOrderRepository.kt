@@ -48,9 +48,17 @@ interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
     fun findByStatusOrderByTimestampDesc(status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
     fun findByStatusNotOrderByTimestampDesc(status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
 
+    // Методы для получения заявок пользователя с пагинацией
+    fun findByUserIdAndStatusOrderByTimestampDesc(userId: Long, status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+    fun findByUserIdAndStatusNotOrderByTimestampDesc(userId: Long, status: OrderStatus, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+
     // Методы для подсчета
     fun countByStatus(status: OrderStatus): Long
     fun countByStatusNot(status: OrderStatus): Long
+
+    // Методы для подсчета заявок пользователя
+    fun countByUserIdAndStatus(userId: Long, status: OrderStatus): Long
+    fun countByUserIdAndStatusNot(userId: Long, status: OrderStatus): Long
 
     // Методы для создания записей (наследуются от JpaRepository)
     // save(entity: CalcOrder): CalcOrder

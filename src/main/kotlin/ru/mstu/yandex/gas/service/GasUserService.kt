@@ -5,7 +5,7 @@ import ru.mstu.yandex.gas.entity.User
 import ru.mstu.yandex.gas.repository.UserRepository
 
 @Service
-class UserService(
+class GasUserService(
     private val userRepository: UserRepository
 ) {
 
