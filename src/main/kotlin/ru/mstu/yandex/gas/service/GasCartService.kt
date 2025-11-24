@@ -15,13 +15,20 @@ class GasCartService(
 ) {
 
     companion object {
-        private const val DEFAULT_USER_ID = 4L
+        private const val DEFAULT_USER_ID = 4L // Для обратной совместимости со старыми HTML контроллерами
+    }
+
+    // Перегрузки для обратной совместимости со старыми HTML контроллерами
+    @Transactional
+    @Deprecated("Используйте addToCart(gasId, userId) с реальным userId из токена", ReplaceWith("addToCart(gasId, DEFAULT_USER_ID)"))
+    fun addToCart(gasId: Long) {
+        addToCart(gasId, DEFAULT_USER_ID)
     }
 
     @Transactional
-    fun addToCart(gasId: Long) {
+    fun addToCart(gasId: Long, userId: Long) {
         // Получаем активную корзину (всегда с ID из базы)
-        val activeCart = getActiveCart()
+        val activeCart = getActiveCart(userId)
 
         // Проверяем, не добавлен ли уже этот газ в активную корзину
         val existingGasOrder = gasOrderRepository.findByGasIdAndCalcOrderId(gasId, activeCart.id!!)
@@ -36,10 +43,17 @@ class GasCartService(
         }
     }
 
+    // Перегрузки для обратной совместимости со старыми HTML контроллерами
     @Transactional
+    @Deprecated("Используйте removeFromCart(gasId, userId) с реальным userId из токена", ReplaceWith("removeFromCart(gasId, DEFAULT_USER_ID)"))
     fun removeFromCart(gasId: Long) {
-        println("CartService: removeFromCart($gasId) - starting for user ID: $DEFAULT_USER_ID")
-        val activeCart = getActiveCart()
+        removeFromCart(gasId, DEFAULT_USER_ID)
+    }
+
+    @Transactional
+    fun removeFromCart(gasId: Long, userId: Long) {
+        println("CartService: removeFromCart($gasId) - starting for user ID: $userId")
+        val activeCart = getActiveCart(userId)
         println("CartService: removeFromCart($gasId) - active cart ID: ${activeCart.id}, user ID: ${activeCart.userId}")
 
         // Проверяем все записи в корзине
@@ -71,39 +85,66 @@ class GasCartService(
         }
     }
 
+    // Перегрузки для обратной совместимости со старыми HTML контроллерами
+    @Deprecated("Используйте getCartItems(userId) с реальным userId из токена", ReplaceWith("getCartItems(DEFAULT_USER_ID)"))
     fun getCartItems(): List<Long> {
-        val activeCart = getActiveCart()
+        return getCartItems(DEFAULT_USER_ID)
+    }
+
+    fun getCartItems(userId: Long): List<Long> {
+        val activeCart = getActiveCart(userId)
         return gasOrderRepository.findByCalcOrderId(activeCart.id!!).map { it.gasId }
     }
 
+    @Deprecated("Используйте getCartItemsCount(userId) с реальным userId из токена", ReplaceWith("getCartItemsCount(DEFAULT_USER_ID)"))
     fun getCartItemsCount(): Int {
-        val count = getCartItems().size
-        println("CartService: getCartItemsCount() = $count")
+        return getCartItemsCount(DEFAULT_USER_ID)
+    }
+
+    fun getCartItemsCount(userId: Long): Int {
+        val count = getCartItems(userId).size
+        println("CartService: getCartItemsCount() = $count for user $userId")
         return count
     }
 
+    @Deprecated("Используйте isInCart(gasId, userId) с реальным userId из токена", ReplaceWith("isInCart(gasId, DEFAULT_USER_ID)"))
     fun isInCart(gasId: Long): Boolean {
-        val items = getCartItems()
+        return isInCart(gasId, DEFAULT_USER_ID)
+    }
+
+    fun isInCart(gasId: Long, userId: Long): Boolean {
+        val items = getCartItems(userId)
         val isInCart = items.contains(gasId)
         println("CartService: isInCart($gasId) = $isInCart, items = $items")
         return isInCart
     }
 
+    @Deprecated("Используйте clearCart(userId) с реальным userId из токена", ReplaceWith("clearCart(DEFAULT_USER_ID)"))
     fun clearCart() {
-        val activeCart = getActiveCart()
+        clearCart(DEFAULT_USER_ID)
+    }
+
+    fun clearCart(userId: Long) {
+        val activeCart = getActiveCart(userId)
         gasOrderRepository.deleteAll(gasOrderRepository.findByCalcOrderId(activeCart.id!!))
     }
 
+    @Deprecated("Используйте getCartGases(gasService, userId) с реальным userId из токена", ReplaceWith("getCartGases(gasService, DEFAULT_USER_ID)"))
     fun getCartGases(gasService: GasService): List<ru.mstu.yandex.gas.model.SimpleGasModel> {
-        val cartItemIds = getCartItems()
+        return getCartGases(gasService, DEFAULT_USER_ID)
+    }
+
+    fun getCartGases(gasService: GasService, userId: Long): List<ru.mstu.yandex.gas.model.SimpleGasModel> {
+        val cartItemIds = getCartItems(userId)
         val allGases = gasService.getAllGases()
         val cartGases = allGases.filter { gas -> cartItemIds.contains(gas.id) }
 
         // Получаем реальные данные из базы для каждого газа в корзине
+        val activeCart = getActiveCart(userId)
         return cartGases.map { gas ->
-            val gasOrder = gasOrderRepository.findByGasIdAndCalcOrderId(gas.id, getActiveCart().id!!)
+            val gasOrder = gasOrderRepository.findByGasIdAndCalcOrderId(gas.id, activeCart.id!!)
             val concentration = gasOrder?.concentration ?: 0.0
-            val concentrationPercent = concentration / 100.0 // Конвертируем в проценты
+            val concentrationPercent = concentration // Уже в процентах (0-100)
 
             ru.mstu.yandex.gas.model.SimpleGasModel(
                 id = gas.id,
@@ -115,8 +156,13 @@ class GasCartService(
         }
     }
 
+    @Deprecated("Используйте getActiveCartPublic(userId) с реальным userId из токена", ReplaceWith("getActiveCartPublic(DEFAULT_USER_ID)"))
     fun getActiveCartPublic(): ru.mstu.yandex.gas.entity.CalcOrder {
-        return getActiveCart()
+        return getActiveCartPublic(DEFAULT_USER_ID)
+    }
+
+    fun getActiveCartPublic(userId: Long): ru.mstu.yandex.gas.entity.CalcOrder {
+        return getActiveCart(userId)
     }
 
     fun getGasOrdersForCart(calcOrderId: Long): List<ru.mstu.yandex.gas.entity.GasOrder> {
@@ -134,10 +180,16 @@ class GasCartService(
         return calculateTemperatureForOrder(orderId)
     }
 
+    @Deprecated("Используйте deleteOrder(orderId, userId) с реальным userId из токена", ReplaceWith("deleteOrder(orderId, DEFAULT_USER_ID)"))
     @Transactional
     fun deleteOrder(orderId: Long): Boolean {
+        return deleteOrder(orderId, DEFAULT_USER_ID)
+    }
+
+    @Transactional
+    fun deleteOrder(orderId: Long, userId: Long): Boolean {
         return try {
-            val deletedCount = calcOrderRepository.deleteOrderByIdAndUserId(orderId, DEFAULT_USER_ID)
+            val deletedCount = calcOrderRepository.deleteOrderByIdAndUserId(orderId, userId)
             deletedCount > 0
         } catch (e: Exception) {
             println("CartService: deleteOrder($orderId) - error: ${e.message}")
@@ -149,26 +201,28 @@ class GasCartService(
         return calcOrderRepository.findById(orderId).orElse(null)
     }
 
+    @Deprecated("Используйте getUserOrders(userId) с реальным userId из токена", ReplaceWith("getUserOrders(DEFAULT_USER_ID)"))
     fun getUserOrders(): List<ru.mstu.yandex.gas.entity.CalcOrder> {
-        return calcOrderRepository.findByUserIdAndStatusOrderByTimestampDesc(DEFAULT_USER_ID, OrderStatus.COMPLETED)
+        return getUserOrders(DEFAULT_USER_ID)
     }
 
-    fun getActiveCart(): ru.mstu.yandex.gas.entity.CalcOrder {
+    fun getUserOrders(userId: Long): List<ru.mstu.yandex.gas.entity.CalcOrder> {
+        return calcOrderRepository.findByUserIdAndStatusOrderByTimestampDesc(userId, OrderStatus.COMPLETED)
+    }
+
+    fun getActiveCart(userId: Long): ru.mstu.yandex.gas.entity.CalcOrder {
         // Ищем активную корзину (заказ со статусом DRAFT) для пользователя
-        // Сначала пробуем безопасный метод: берём самый поздний черновик
-        val activeCart = calcOrderRepository.findTopByUserIdAndStatusAndTempResultIsNullOrderByTimestampDesc(
-            DEFAULT_USER_ID,
-            OrderStatus.DRAFT
-        ) ?: calcOrderRepository.findByUserIdAndStatusAndTempResultIsNull(
-            DEFAULT_USER_ID,
+        // Ищем самый поздний черновик, независимо от tempResult (так как после обновления концентрации tempResult может быть установлен)
+        val activeCart = calcOrderRepository.findTopByUserIdAndStatusOrderByTimestampDesc(
+            userId,
             OrderStatus.DRAFT
         )
-        println("CartService: getActiveCart() - found active cart: ${activeCart?.id}")
+        println("CartService: getActiveCart() - found active cart: ${activeCart?.id} for user $userId")
 
         return activeCart ?: run {
             // Создаем новую корзину если нет активной
             val newCart = ru.mstu.yandex.gas.entity.CalcOrder(
-                userId = DEFAULT_USER_ID,
+                userId = userId,
                 tempResult = null,
                 timestamp = LocalDateTime.now(),
                 status = OrderStatus.DRAFT,
@@ -176,20 +230,14 @@ class GasCartService(
             )
             // Сохраняем в базу и возвращаем с реальным ID
             val savedCart = calcOrderRepository.save(newCart)
-            println("CartService: getActiveCart() - created new cart: ${savedCart.id}")
+            println("CartService: getActiveCart() - created new cart: ${savedCart.id} for user $userId")
             savedCart
         }
     }
 
     private fun getDefaultConcentration(gasId: Long): Int {
-        return when (gasId) {
-            1L -> 4   // CO₂: 0.04% (хранится как 4)
-            2L -> 2095 // O₂: 20.95% (хранится как 2095)
-            3L -> 93   // Ar: 0.93% (хранится как 93)
-            4L -> 7808 // N₂: 78.08% (хранится как 7808)
-            5L -> 250  // H₂O: 2.5% (хранится как 250)
-            else -> 0
-        }
+        // По умолчанию концентрация 1% для всех газов
+        return 1  // 1% (хранится как 1.0 в базе)
     }
 
     // Методы для API
@@ -248,7 +296,7 @@ class GasCartService(
                 val gasOrder = ru.mstu.yandex.gas.entity.GasOrder(
                     gasId = gasId,
                     calcOrderId = orderId,
-                    concentration = concentration,
+                    concentration = concentration, // Хранится как есть (0-100)
                     temperature = temperature
                 )
                 gasOrderRepository.save(gasOrder)
@@ -273,7 +321,7 @@ class GasCartService(
             val gasOrder = gasOrderRepository.findByCalcOrderIdAndGasId(orderId, gasId)
             if (gasOrder != null) {
                 val updatedGasOrder = gasOrder.copy(
-                    concentration = concentration ?: gasOrder.concentration,
+                    concentration = concentration ?: gasOrder.concentration, // Хранится как есть (0-100)
                     temperature = temperature ?: gasOrder.temperature
                 )
                 gasOrderRepository.save(updatedGasOrder)

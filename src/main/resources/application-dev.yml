@@ -9,6 +9,13 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
 
+# Отключаем SSL для development (для работы с Postman)
+server:
+  ssl:
+    enabled: false
+  # Добавляем HTTP порт для разработки
+  port: 8080
+
 # Логирование для разработки
 logging:
   level:

@@ -24,6 +24,6 @@ data class User(
     @Column(name = "last_name", length = 100)
     val lastName: String? = null,
 
-    @Column(name = "role", length = 128)
-    val role: String? = null
+    @Column(name = "role", nullable = false, length = 128)
+    val role: String = "USER" // Значение по умолчанию "USER"
 )

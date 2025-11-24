@@ -34,8 +34,10 @@ class GasUserApiController(
             SwaggerApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера")
         ]
     )
+    @CrossOrigin(origins = ["*"], allowedHeaders = ["*"], methods = [RequestMethod.POST, RequestMethod.OPTIONS])
     @PostMapping("/register")
     fun registerUser(@Valid @RequestBody registerUserDto: RegisterUserDto): ResponseEntity<ApiResponse<UserResponseDto>> {
+        println("[GasUserApiController] registerUser called with: $registerUserDto")
         try {
             // Проверяем, не существует ли уже пользователь с таким логином
             val existingUser = userService.findByLogin(registerUserDto.login)
@@ -50,7 +52,7 @@ class GasUserApiController(
                 email = registerUserDto.email,
                 firstName = registerUserDto.firstName,
                 lastName = registerUserDto.lastName,
-                role = registerUserDto.role
+                role = registerUserDto.role ?: "USER" // Устанавливаем значение по умолчанию "USER" если роль не указана
             )
 
             val savedUser = userService.saveUser(user)
@@ -82,6 +84,7 @@ class GasUserApiController(
             SwaggerApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера")
         ]
     )
+    @CrossOrigin(origins = ["*"], allowedHeaders = ["*"], methods = [RequestMethod.POST, RequestMethod.OPTIONS])
     @PostMapping("/login")
     fun loginUser(@Valid @RequestBody loginDto: LoginDto): ResponseEntity<ApiResponse<AuthResponseDto>> {
         try {

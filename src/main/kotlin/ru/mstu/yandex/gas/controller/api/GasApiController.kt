@@ -30,6 +30,7 @@ class GasApiController(
                  @RequestParam(defaultValue = "0") page: Int,
                  @RequestParam(defaultValue = "20") size: Int): ResponseEntity<ApiResponse<PagedResponse<GasResponseDto>>> {
 
+        println("[GasApiController] getGases called with: name=$name, formula=$formula, page=$page, size=$size")
         try {
             val filter = GasFilterDto(name, formula, page, size)
             val pageable: Pageable = PageRequest.of(page, size)

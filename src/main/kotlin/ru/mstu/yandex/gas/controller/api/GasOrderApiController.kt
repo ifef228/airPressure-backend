@@ -33,11 +33,20 @@ class GasOrderApiController(
     /**
      * GET /api/gas-orders/cart-icon - Получить иконку корзины
      */
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/cart-icon")
-    fun getCartIcon(): ResponseEntity<ApiResponse<CartIconDto>> {
+    fun getCartIcon(
+        @Parameter(description = "JWT токен авторизации", required = false)
+        @RequestHeader("Authorization", required = false) token: String?
+    ): ResponseEntity<ApiResponse<CartIconDto>> {
         try {
-            val cartCount = cartService.getCartItemsCount()
-            val activeCart = cartService.getActiveCart()
+            val userId = roleUtils.getUserIdFromToken(token)
+            if (userId == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Требуется авторизация"))
+            }
+            val cartCount = cartService.getCartItemsCount(userId)
+            val activeCart = cartService.getActiveCart(userId)
 
             val cartIconDto = CartIconDto(
                 orderId = activeCart.id,
@@ -108,7 +117,7 @@ class GasOrderApiController(
                             gasName = gas.name,
                             gasFormula = gas.formula,
                             gasImageUrl = gas.imageUrl,
-                            concentration = gasOrder.concentration,
+                            concentration = gasOrder.concentration, // Уже в процентах (0-100)
                             temperature = gasOrder.temperature
                         )
                     }
@@ -429,7 +438,14 @@ class GasOrderApiController(
                     .body(ApiResponse.error("Нельзя удалять сформированные заявки"))
             }
 
-            val success = cartService.deleteOrder(id)
+            // Получаем userId из токена для удаления заявки
+            val userId = roleUtils.getUserIdFromToken(token)
+            if (userId == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Требуется авторизация"))
+            }
+
+            val success = cartService.deleteOrder(id, userId)
             if (!success) {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error("Ошибка при удалении заявки"))
@@ -656,7 +672,7 @@ class GasOrderApiController(
                 gasName = gas.name,
                 gasFormula = gas.formula,
                 gasImageUrl = gas.imageUrl,
-                concentration = gasOrder.concentration,
+                concentration = gasOrder.concentration / 100.0, // Конвертируем в проценты (0-100)
                 temperature = gasOrder.temperature
             )
 
