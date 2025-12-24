@@ -15,6 +15,9 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import ru.mstu.yandex.gas.dto.*
 import ru.mstu.yandex.gas.entity.OrderStatus
+import ru.mstu.yandex.gas.entity.GasOrder
+import ru.mstu.yandex.gas.repository.GasOrderRepository
+import ru.mstu.yandex.gas.repository.CalcOrderRepository
 import ru.mstu.yandex.gas.service.GasCartService
 import ru.mstu.yandex.gas.service.GasService
 import ru.mstu.yandex.gas.util.RoleUtils
@@ -27,6 +30,8 @@ import java.time.LocalDateTime
 class GasOrderApiController(
     private val cartService: GasCartService,
     private val gasService: GasService,
+    private val gasOrderRepository: GasOrderRepository,
+    private val calcOrderRepository: CalcOrderRepository,
     @Autowired private val roleUtils: RoleUtils
 ) {
 
@@ -118,10 +123,14 @@ class GasOrderApiController(
                             gasFormula = gas.formula,
                             gasImageUrl = gas.imageUrl,
                             concentration = gasOrder.concentration, // Уже в процентах (0-100)
-                            temperature = gasOrder.temperature
+                            temperature = gasOrder.temperature,
+                            result = gasOrder.result
                         )
                     }
                 }
+
+                // Подсчитываем количество записей м-м с заполненным результатом
+                val completedResultsCount = gasOrders.count { it.result != null }
 
                 OrderResponseDto(
                     id = order.id ?: 0L,
@@ -135,7 +144,8 @@ class GasOrderApiController(
                     completedAt = null,
                     creatorLogin = "user_${order.userId}", // TODO: получить из GasUserService
                     moderatorLogin = extractModeratorLogin(order.description),
-                    gases = gasOrderDtos
+                    gases = gasOrderDtos,
+                    completedResultsCount = completedResultsCount
                 )
             }
 
@@ -196,10 +206,14 @@ class GasOrderApiController(
                         gasFormula = gas.formula,
                         gasImageUrl = gas.imageUrl,
                         concentration = gasOrder.concentration,
-                        temperature = gasOrder.temperature
+                        temperature = gasOrder.temperature,
+                        result = gasOrder.result
                     )
                 }
             }
+
+            // Подсчитываем количество записей м-м с заполненным результатом
+            val completedResultsCount = gasOrders.count { it.result != null }
 
             val orderDto = OrderResponseDto(
                 id = order.id ?: 0L,
@@ -213,7 +227,8 @@ class GasOrderApiController(
                 completedAt = null,
                 creatorLogin = "user_${order.userId}",
                 moderatorLogin = extractModeratorLogin(order.description),
-                gases = gasOrderDtos
+                gases = gasOrderDtos,
+                completedResultsCount = completedResultsCount
             )
 
             return ResponseEntity.ok(ApiResponse.success(orderDto))
@@ -327,13 +342,13 @@ class GasOrderApiController(
         }
     }
 
-    @Operation(summary = "Завершить заявку", description = "Подтвердить или отклонить заявку (только для модераторов). Для создателя заявки возвращается 403.")
+    @Operation(summary = "Завершить заявку", description = "Подтвердить или отклонить заявку (только для администраторов). Администратор может завершать любые заявки, включая свои.")
     @ApiResponses(
         value = [
             SwaggerApiResponse(responseCode = "200", description = "Заявка успешно обработана"),
             SwaggerApiResponse(responseCode = "400", description = "Неверные данные или статус заявки"),
             SwaggerApiResponse(responseCode = "401", description = "Не авторизован"),
-            SwaggerApiResponse(responseCode = "403", description = "Доступ запрещен. Для создателя заявки - доступ запрещен, требуется роль модератора"),
+            SwaggerApiResponse(responseCode = "403", description = "Доступ запрещен. Требуется роль администратора"),
             SwaggerApiResponse(responseCode = "404", description = "Заявка не найдена"),
             SwaggerApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера")
         ]
@@ -361,17 +376,10 @@ class GasOrderApiController(
                     .body(ApiResponse.error("Заявка с ID $id не найдена"))
             }
 
-            // Проверяем, что пользователь не является создателем заявки
-            if (order.userId == authResult.userId) {
+            // Проверяем роль администратора (только ADMIN может завершать заявки)
+            if (authResult.role != "ADMIN") {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Создатель заявки не может завершать свою заявку. Требуется роль модератора"))
-            }
-
-            // Проверяем роль модератора
-            val moderatorCheck = roleUtils.checkModeratorRole(token)
-            if (moderatorCheck != null) {
-                @Suppress("UNCHECKED_CAST")
-                return moderatorCheck as ResponseEntity<ApiResponse<OrderResponseDto>>
+                    .body(ApiResponse.error("Доступ запрещен. Требуется роль администратора"))
             }
 
             if (order.status != OrderStatus.FORMED) {
@@ -673,7 +681,8 @@ class GasOrderApiController(
                 gasFormula = gas.formula,
                 gasImageUrl = gas.imageUrl,
                 concentration = gasOrder.concentration / 100.0, // Конвертируем в проценты (0-100)
-                temperature = gasOrder.temperature
+                temperature = gasOrder.temperature,
+                result = gasOrder.result
             )
 
             return ResponseEntity.ok(ApiResponse.success(gasOrderDto))
@@ -734,6 +743,146 @@ class GasOrderApiController(
         } catch (e: Exception) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Ошибка при удалении услуги из заявки: ${e.message}"))
+        }
+    }
+
+    /**
+     * POST /api/gas-orders/async-results - Принять результаты от асинхронного сервиса
+     * Требует токен авторизации (8 байт) в заголовке X-Async-Token
+     */
+    @Operation(summary = "Принять результаты от асинхронного сервиса", description = "Endpoint для получения результатов расчетов от асинхронного сервиса. Требует токен авторизации.")
+    @ApiResponses(
+        value = [
+            SwaggerApiResponse(responseCode = "200", description = "Результаты успешно приняты"),
+            SwaggerApiResponse(responseCode = "401", description = "Неверный токен авторизации"),
+            SwaggerApiResponse(responseCode = "400", description = "Неверные данные"),
+            SwaggerApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера")
+        ]
+    )
+    @PostMapping("/async-results")
+    @org.springframework.transaction.annotation.Transactional
+    fun receiveAsyncResults(
+        @Parameter(description = "Токен авторизации асинхронного сервиса (8 байт)", required = true)
+        @RequestHeader("X-Async-Token") asyncToken: String?,
+        @RequestBody resultsDto: AsyncResultsDto
+    ): ResponseEntity<ApiResponse<String>> {
+        println("=== GasOrderApiController: receiveAsyncResults START ===")
+        println("GasOrderApiController: receiveAsyncResults - received token: $asyncToken")
+        println("GasOrderApiController: receiveAsyncResults - results count: ${resultsDto.results.size}")
+
+        try {
+            // Проверка токена (8 байт = 16 символов в hex или 8 символов в ASCII)
+            val validToken = "async123" // 8 байт токен
+            if (asyncToken != validToken) {
+                println("GasOrderApiController: receiveAsyncResults - ERROR: Invalid token")
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Неверный токен авторизации"))
+            }
+            println("GasOrderApiController: receiveAsyncResults - token validated")
+
+            // Обновляем результаты в GasOrder
+            var updatedCount = 0
+            val calcOrderIds = mutableSetOf<Long>()
+
+            for (result in resultsDto.results) {
+                println("GasOrderApiController: receiveAsyncResults - processing result: calcOrderId=${result.calcOrderId}, gasId=${result.gasId}, result=${result.result}")
+                val gasOrder = gasOrderRepository.findByCalcOrderIdAndGasId(result.calcOrderId, result.gasId)
+                if (gasOrder != null) {
+                    println("GasOrderApiController: receiveAsyncResults - found gasOrder: id=${gasOrder.id}, updating result from ${gasOrder.result} to ${result.result}")
+                    val updatedGasOrder = gasOrder.copy(result = result.result)
+                    gasOrderRepository.save(updatedGasOrder)
+                    updatedCount++
+                    calcOrderIds.add(result.calcOrderId)
+                    println("GasOrderApiController: receiveAsyncResults - gasOrder updated successfully")
+                } else {
+                    println("GasOrderApiController: receiveAsyncResults - WARNING: gasOrder not found for calcOrderId=${result.calcOrderId}, gasId=${result.gasId}")
+                }
+            }
+            println("GasOrderApiController: receiveAsyncResults - updated $updatedCount gasOrders, calcOrderIds: $calcOrderIds")
+
+            // Пересчитываем tempResult для каждого CalcOrder на основе результатов в GasOrder
+            // Это происходит только после получения результатов от асинхронного сервиса
+            for (calcOrderId in calcOrderIds) {
+                println("GasOrderApiController: receiveAsyncResults - recalculating tempResult for calcOrderId=$calcOrderId")
+                val calcOrder = cartService.getOrderById(calcOrderId)
+                if (calcOrder != null) {
+                    println("GasOrderApiController: receiveAsyncResults - found calcOrder: id=${calcOrder.id}, current tempResult=${calcOrder.tempResult}")
+                    val gasOrders = cartService.getGasOrdersForCart(calcOrderId)
+                    println("GasOrderApiController: receiveAsyncResults - gasOrders count: ${gasOrders.size}")
+
+                    // Проверяем, все ли результаты получены
+                    val totalGasOrders = gasOrders.size
+                    val resultsReceived = gasOrders.count { it.result != null }
+                    println("GasOrderApiController: receiveAsyncResults - results received: $resultsReceived/$totalGasOrders")
+
+                    // Рассчитываем tempResult только если есть хотя бы один результат
+                    val tempResult = if (resultsReceived > 0) {
+                        println("GasOrderApiController: receiveAsyncResults - calculating tempResult from async service results")
+                        // Используем результаты от асинхронного сервиса для расчета
+                        calculateTemperatureFromResults(gasOrders)
+                    } else {
+                        println("GasOrderApiController: receiveAsyncResults - WARNING: no results received, using standard formula")
+                        // Если результатов нет (не должно происходить), используем стандартную формулу
+                        cartService.calculateTemperatureForOrderPublic(calcOrderId)
+                    }
+                    println("GasOrderApiController: receiveAsyncResults - calculated tempResult: $tempResult")
+
+                    val updatedCalcOrder = calcOrder.copy(tempResult = tempResult)
+                    val savedCalcOrder = calcOrderRepository.save(updatedCalcOrder)
+                    println("GasOrderApiController: receiveAsyncResults - SUCCESS: saved calcOrder with tempResult: ${savedCalcOrder.tempResult}")
+                } else {
+                    println("GasOrderApiController: receiveAsyncResults - WARNING: calcOrder not found for id=$calcOrderId")
+                }
+            }
+
+            println("=== GasOrderApiController: receiveAsyncResults END ===")
+            return ResponseEntity.ok(ApiResponse.success("Принято результатов: $updatedCount, обновлено заявок: ${calcOrderIds.size}"))
+        } catch (e: Exception) {
+            println("GasOrderApiController: receiveAsyncResults - ERROR: ${e.message}")
+            e.printStackTrace()
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("Ошибка при приеме результатов: ${e.message}"))
+        }
+    }
+
+    /**
+     * Рассчитать температуру на основе результатов от асинхронного сервиса
+     * Go сервис возвращает температуру для каждого газа с учетом концентрации
+     * Итоговая температура = базовая (15°C) + сумма парниковых эффектов от всех газов
+     *
+     * Поскольку Go сервис уже рассчитал температуру с учетом концентрации для каждого газа,
+     * мы используем средневзвешенное значение результатов по концентрациям
+     */
+    private fun calculateTemperatureFromResults(gasOrders: List<GasOrder>): Double {
+        println("GasOrderApiController: calculateTemperatureFromResults - gasOrders count: ${gasOrders.size}")
+        val gasOrdersWithResults = gasOrders.filter { it.result != null }
+        println("GasOrderApiController: calculateTemperatureFromResults - gasOrders with results: ${gasOrdersWithResults.size}")
+
+        return if (gasOrdersWithResults.isNotEmpty()) {
+            // Go сервис возвращает температуру для каждого газа (baseTemp + greenhouseEffect для этого газа)
+            // Для итоговой температуры используем средневзвешенное по концентрациям
+            val weightedSum = gasOrdersWithResults.sumOf { gasOrder ->
+                val result = gasOrder.result ?: 0.0
+                val concentration = gasOrder.concentration / 100.0 // Конвертируем в доли
+                val weighted = result * concentration
+                println("GasOrderApiController: calculateTemperatureFromResults - gasId=${gasOrder.gasId}, result=$result, concentration=$concentration, weighted=$weighted")
+                weighted
+            }
+            val totalConcentration = gasOrdersWithResults.sumOf { it.concentration / 100.0 }
+            println("GasOrderApiController: calculateTemperatureFromResults - weightedSum=$weightedSum, totalConcentration=$totalConcentration")
+
+            val finalTemp = if (totalConcentration > 0) {
+                weightedSum / totalConcentration
+            } else {
+                // Если концентрация равна нулю, используем простое среднее результатов
+                gasOrdersWithResults.mapNotNull { it.result }.average()
+            }
+            println("GasOrderApiController: calculateTemperatureFromResults - finalTemp: $finalTemp")
+            finalTemp
+        } else {
+            // Если нет результатов, используем стандартную формулу
+            println("GasOrderApiController: calculateTemperatureFromResults - WARNING: no results, using standard formula")
+            gasOrders.map { it.temperature }.average()
         }
     }
 

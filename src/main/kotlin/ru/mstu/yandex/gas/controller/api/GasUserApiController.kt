@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.HttpClientErrorException
+import org.slf4j.LoggerFactory
 import ru.mstu.yandex.gas.dto.*
 import ru.mstu.yandex.gas.entity.User
 import ru.mstu.yandex.gas.service.GasUserService
@@ -24,6 +25,7 @@ class GasUserApiController(
     private val jwtUtils: JwtUtils,
     private val tokenBlacklistService: ru.mstu.yandex.gas.service.TokenBlacklistService
 ) {
+    private val logger = LoggerFactory.getLogger(GasUserApiController::class.java)
 
     @Operation(summary = "Регистрация пользователя", description = "Создание нового пользователя в системе")
     @ApiResponses(
@@ -159,10 +161,23 @@ class GasUserApiController(
             }
 
             // Добавляем токен в blacklist
-            tokenBlacklistService.addTokenToBlacklist(token)
+            try {
+                tokenBlacklistService.addTokenToBlacklist(token)
+                logger.info("Токен успешно добавлен в blacklist через logout endpoint")
+            } catch (e: Exception) {
+                logger.error("Ошибка при добавлении токена в blacklist: ${e.message}", e)
+                logger.error("Стек ошибки: ${e.stackTraceToString()}")
+                // Пробрасываем ошибку дальше, чтобы вернуть правильный статус
+                throw e
+            }
 
             return ResponseEntity.ok(ApiResponse.success("Успешная деавторизация. Токен добавлен в blacklist."))
+        } catch (e: RuntimeException) {
+            logger.error("RuntimeException при деавторизации: ${e.message}", e)
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("Ошибка при деавторизации: ${e.message}"))
         } catch (e: Exception) {
+            logger.error("Exception при деавторизации: ${e.message}", e)
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Ошибка при деавторизации: ${e.message}"))
         }

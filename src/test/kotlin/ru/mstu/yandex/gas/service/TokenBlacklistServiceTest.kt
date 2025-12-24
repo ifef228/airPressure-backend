@@ -1,7 +1,6 @@
 package ru.mstu.yandex.gas.service
 
 import io.jsonwebtoken.Claims
-import io.jsonwebtoken.impl.DefaultClaims
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
@@ -45,8 +44,8 @@ class TokenBlacklistServiceTest {
 
         // Assert
         verify(valueOperations).set(
-            argThat { it.startsWith("jwt:blacklist:") },
-            eq("blacklisted"),
+            argThat { key: String -> key.startsWith("jwt:blacklist:") },
+            eq(token), // Сохраняем полный JWT токен
             any(),
             eq(TimeUnit.MILLISECONDS)
         )
@@ -64,8 +63,8 @@ class TokenBlacklistServiceTest {
 
         // Assert
         verify(valueOperations).set(
-            argThat { it.startsWith("jwt:blacklist:") },
-            eq("blacklisted"),
+            argThat { key: String -> key.startsWith("jwt:blacklist:") },
+            eq(token), // Сохраняем полный JWT токен
             eq(24),
             eq(TimeUnit.HOURS)
         )
@@ -180,16 +179,17 @@ class TokenBlacklistServiceTest {
 
     // Helper method to create mock Claims
     private fun createMockClaims(expirationMinutes: Long): Claims {
-        val claims = DefaultClaims()
         val now = Date()
         val expiration = Date(now.time + TimeUnit.MINUTES.toMillis(expirationMinutes))
 
-        claims["userId"] = 1L
-        claims["login"] = "testuser"
-        claims["role"] = "USER"
-        claims.issuedAt = now
-        claims.expiration = expiration
-        claims.subject = "testuser"
+        // Используем mock для Claims, так как в версии 0.12.x изменился API
+        val claims = mock<Claims>()
+        whenever(claims["userId"]).thenReturn(1L)
+        whenever(claims["login"]).thenReturn("testuser")
+        whenever(claims["role"]).thenReturn("USER")
+        whenever(claims.subject).thenReturn("testuser")
+        whenever(claims.issuedAt).thenReturn(now)
+        whenever(claims.expiration).thenReturn(expiration)
 
         return claims
     }

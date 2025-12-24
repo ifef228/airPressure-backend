@@ -21,6 +21,9 @@ data class GasOrder(
     @Column(name = "temperature", nullable = false)
     val temperature: Double,
 
+    @Column(name = "result")
+    val result: Double? = null,
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gas_id", insertable = false, updatable = false)
     val gas: Gas? = null,

@@ -36,16 +36,14 @@ server:
   port: 8080
   address: 0.0.0.0  # Слушать на всех интерфейсах (не только localhost)
                      # Это позволяет подключаться по IP адресу локальной сети
-  ssl:
-    enabled: true
-    key-store: classpath:certs/keystore.p12
-    key-store-password: changeit
-    key-store-type: PKCS12
-    key-alias: server
-  # HTTP редирект на HTTPS (опционально)
-  # http:
-  #   port: 8080
-  #   redirect: https://192.168.1.13:8443
+  # SSL отключен - используется HTTPS прокси на порту 8443
+  # Прокси принимает HTTPS и проксирует на HTTP бэкенд
+  # ssl:
+  #   enabled: true
+  #   key-store: classpath:certs/keystore.p12
+  #   key-store-password: changeit
+  #   key-store-type: PKCS12
+  #   key-alias: server
 
 # Minio configuration
 minio:
@@ -74,3 +72,9 @@ springdoc:
     enabled: true
   show-actuator: true
   packages-to-scan: ru.mstu.yandex.gas.controller.api
+
+# Async Go Service configuration
+async:
+  service:
+    url: http://localhost:8082
+    enabled: true

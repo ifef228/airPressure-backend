@@ -62,6 +62,19 @@ interface CalcOrderRepository : JpaRepository<CalcOrder, Long> {
     fun countByUserIdAndStatus(userId: Long, status: OrderStatus): Long
     fun countByUserIdAndStatusNot(userId: Long, status: OrderStatus): Long
 
+    // Методы для фильтрации по дате и статусу
+    @Query("SELECT co FROM CalcOrder co WHERE co.status = :status AND co.timestamp BETWEEN :startDate AND :endDate ORDER BY co.timestamp DESC")
+    fun findByStatusAndTimestampBetweenOrderByTimestampDesc(status: OrderStatus, startDate: LocalDateTime, endDate: LocalDateTime, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+
+    @Query("SELECT co FROM CalcOrder co WHERE co.status != :status AND co.timestamp BETWEEN :startDate AND :endDate ORDER BY co.timestamp DESC")
+    fun findByStatusNotAndTimestampBetweenOrderByTimestampDesc(status: OrderStatus, startDate: LocalDateTime, endDate: LocalDateTime, pageable: Pageable): org.springframework.data.domain.Page<CalcOrder>
+
+    @Query("SELECT COUNT(co) FROM CalcOrder co WHERE co.status = :status AND co.timestamp BETWEEN :startDate AND :endDate")
+    fun countByStatusAndTimestampBetween(status: OrderStatus, startDate: LocalDateTime, endDate: LocalDateTime): Long
+
+    @Query("SELECT COUNT(co) FROM CalcOrder co WHERE co.status != :status AND co.timestamp BETWEEN :startDate AND :endDate")
+    fun countByStatusNotAndTimestampBetween(status: OrderStatus, startDate: LocalDateTime, endDate: LocalDateTime): Long
+
     // Методы для создания записей (наследуются от JpaRepository)
     // save(entity: CalcOrder): CalcOrder
     // saveAll(entities: Iterable<CalcOrder>): List<CalcOrder>

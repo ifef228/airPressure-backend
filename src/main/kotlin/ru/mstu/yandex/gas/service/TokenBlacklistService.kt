@@ -29,24 +29,54 @@ class TokenBlacklistService(
     fun addTokenToBlacklist(token: String) {
         try {
             val key = getBlacklistKey(token)
+            logger.debug("Добавление токена в blacklist. Ключ: $key, Токен (первые 20 символов): ${token.take(20)}...")
+
+            // Проверяем подключение к Redis
+            if (!isRedisAvailable()) {
+                logger.error("Redis недоступен! Проверьте, запущен ли Redis сервер.")
+                throw RuntimeException("Redis недоступен. Проверьте подключение к Redis серверу.")
+            }
+            logger.debug("Подключение к Redis успешно")
 
             // Получаем время жизни токена из его claims
             val claims = jwtUtils.getClaimsFromToken(token)
             if (claims != null) {
                 val expirationTime = calculateTTL(claims)
+                logger.debug("TTL токена: $expirationTime ms (${expirationTime / 1000 / 60} минут)")
 
-                // Сохраняем токен в Redis с TTL
-                redisTemplate.opsForValue().set(key, "blacklisted", expirationTime, TimeUnit.MILLISECONDS)
+                // Сохраняем полный JWT токен в Redis с TTL
+                redisTemplate.opsForValue().set(key, token, expirationTime, TimeUnit.MILLISECONDS)
 
-                logger.info("Токен успешно добавлен в blacklist. TTL: $expirationTime ms")
+                // Проверяем, что значение действительно сохранено
+                val savedValue = redisTemplate.opsForValue().get(key)
+                if (savedValue != null && savedValue == token) {
+                    logger.info("Токен успешно добавлен в blacklist. Ключ: $key, TTL: $expirationTime ms")
+                } else {
+                    logger.error("ОШИБКА: Токен не был сохранен в Redis! Ключ: $key, Ожидалось: ${token.take(20)}..., Получено: ${savedValue?.take(20)}...")
+                    throw RuntimeException("Токен не был сохранен в Redis")
+                }
             } else {
+                logger.warn("Не удалось извлечь claims из токена. Сохраняем с TTL 24 часа")
                 // Если не удалось извлечь claims, сохраняем на 24 часа
-                redisTemplate.opsForValue().set(key, "blacklisted", 24, TimeUnit.HOURS)
-                logger.warn("Не удалось извлечь claims из токена. Токен добавлен в blacklist с TTL 24 часа")
+                // Сохраняем полный JWT токен в Redis
+                redisTemplate.opsForValue().set(key, token, 24, TimeUnit.HOURS)
+
+                // Проверяем, что значение действительно сохранено
+                val savedValue = redisTemplate.opsForValue().get(key)
+                if (savedValue != null && savedValue == token) {
+                    logger.info("Токен добавлен в blacklist с TTL 24 часа. Ключ: $key")
+                } else {
+                    logger.error("ОШИБКА: Токен не был сохранен в Redis! Ключ: $key")
+                    throw RuntimeException("Токен не был сохранен в Redis")
+                }
             }
+        } catch (e: RuntimeException) {
+            // Пробрасываем RuntimeException дальше
+            throw e
         } catch (e: Exception) {
             logger.error("Ошибка при добавлении токена в blacklist: ${e.message}", e)
-            throw RuntimeException("Не удалось добавить токен в blacklist", e)
+            logger.error("Стек ошибки: ${e.stackTraceToString()}")
+            throw RuntimeException("Не удалось добавить токен в blacklist: ${e.message}", e)
         }
     }
 
@@ -115,10 +145,76 @@ class TokenBlacklistService(
     }
 
     /**
+     * Получает полный JWT токен из Redis по токену
+     * @param token JWT токен для поиска
+     * @return Полный JWT токен из Redis или null, если токен не найден
+     */
+    fun getTokenFromBlacklist(token: String): String? {
+        return try {
+            val key = getBlacklistKey(token)
+            redisTemplate.opsForValue().get(key)
+        } catch (e: Exception) {
+            logger.error("Ошибка при получении токена из blacklist: ${e.message}", e)
+            null
+        }
+    }
+
+    /**
+     * Проверяет подключение к Redis
+     * @return true, если Redis доступен, false в противном случае
+     */
+    fun isRedisAvailable(): Boolean {
+        return try {
+            val connection = redisTemplate.connectionFactory?.connection
+            if (connection != null) {
+                connection.ping()
+                connection.close()
+                true
+            } else {
+                logger.error("Redis connectionFactory is null")
+                false
+            }
+        } catch (e: Exception) {
+            logger.error("Ошибка при проверке подключения к Redis: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * Тестовый метод для проверки сохранения в Redis
+     * @return true, если тест прошел успешно
+     */
+    fun testRedisConnection(): Boolean {
+        return try {
+            val testKey = "test:connection:${System.currentTimeMillis()}"
+            val testValue = "test_value"
+
+            redisTemplate.opsForValue().set(testKey, testValue, 10, TimeUnit.SECONDS)
+            val retrievedValue = redisTemplate.opsForValue().get(testKey)
+
+            val success = retrievedValue == testValue
+            if (success) {
+                logger.info("Тест подключения к Redis: УСПЕШНО")
+                redisTemplate.delete(testKey)
+            } else {
+                logger.error("Тест подключения к Redis: НЕУДАЧА. Ожидалось: $testValue, Получено: $retrievedValue")
+            }
+
+            success
+        } catch (e: Exception) {
+            logger.error("Тест подключения к Redis: ОШИБКА - ${e.message}", e)
+            false
+        }
+    }
+
+    /**
      * Генерирует ключ для Redis на основе токена
+     * Использует хеш токена для ключа (для производительности),
+     * но полный токен сохраняется в значении
      */
     private fun getBlacklistKey(token: String): String {
-        // Используем хеш токена для ключа, чтобы не хранить полный токен
+        // Используем хеш токена для ключа (для быстрого поиска)
+        // Полный токен хранится в значении
         val tokenHash = token.hashCode().toString()
         return "$BLACKLIST_PREFIX$tokenHash"
     }

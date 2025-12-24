@@ -26,7 +26,7 @@ class GasTokenBlacklistController(
 
     @Operation(
         summary = "Получить все ключи blacklist",
-        description = "Возвращает список всех токенов в blacklist с их TTL"
+        description = "Возвращает список всех токенов в blacklist с их TTL. В поле 'value' содержится полный JWT токен."
     )
     @ApiResponses(
         value = [

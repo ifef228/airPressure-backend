@@ -1,18 +1,54 @@
 package ru.mstu.yandex.gas.service
 
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.mstu.yandex.gas.entity.GasOrder
 import ru.mstu.yandex.gas.entity.OrderStatus
 import ru.mstu.yandex.gas.repository.GasOrderRepository
 import ru.mstu.yandex.gas.repository.CalcOrderRepository
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
 import java.time.LocalDateTime
+import com.fasterxml.jackson.databind.ObjectMapper
 
 @Service
 class GasCartService(
     private val gasOrderRepository: GasOrderRepository,
-    private val calcOrderRepository: CalcOrderRepository
+    private val calcOrderRepository: CalcOrderRepository,
+    @Value("\${async.service.url:http://localhost:8081}") private val asyncServiceUrl: String,
+    @Value("\${async.service.enabled:true}") private val asyncServiceEnabled: Boolean,
+    @Autowired private val objectMapper: ObjectMapper
 ) {
+    private val httpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .build()
+
+    /**
+     * Проверить доступность асинхронного сервиса
+     */
+    private fun checkAsyncServiceHealth(): Boolean {
+        return try {
+            val healthUrl = "$asyncServiceUrl/api/health"
+            println("CartService: checkAsyncServiceHealth - checking $healthUrl")
+            val request = HttpRequest.newBuilder()
+                .uri(URI.create(healthUrl))
+                .GET()
+                .timeout(Duration.ofSeconds(2))
+                .build()
+            val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+            val isHealthy = response.statusCode() == 200
+            println("CartService: checkAsyncServiceHealth - service is ${if (isHealthy) "available" else "unavailable"} (status=${response.statusCode()})")
+            isHealthy
+        } catch (e: Exception) {
+            println("CartService: checkAsyncServiceHealth - ERROR: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
+    }
 
     companion object {
         private const val DEFAULT_USER_ID = 4L // Для обратной совместимости со старыми HTML контроллерами
@@ -370,16 +406,51 @@ class GasCartService(
 
     fun getOrdersWithFilter(filter: ru.mstu.yandex.gas.dto.OrderFilterDto, pageable: org.springframework.data.domain.Pageable): List<ru.mstu.yandex.gas.entity.CalcOrder> {
         return try {
-            // Исключаем удаленные и черновики
             val statusFilter = when (filter.status) {
                 "COMPLETED" -> OrderStatus.COMPLETED
+                "FORMED" -> OrderStatus.FORMED
+                "CANCELLED" -> OrderStatus.CANCELLED
+                "DRAFT" -> OrderStatus.DRAFT
                 else -> null
             }
 
-            if (statusFilter != null) {
-                calcOrderRepository.findByStatusOrderByTimestampDesc(statusFilter, pageable).content
-            } else {
-                calcOrderRepository.findByStatusNotOrderByTimestampDesc(OrderStatus.DELETED, pageable).content
+            // Парсим даты (только дата, без времени)
+            val dateFrom = filter.formedDateFrom?.let {
+                try {
+                    java.time.LocalDateTime.parse(it)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            val dateTo = filter.formedDateTo?.let {
+                try {
+                    java.time.LocalDateTime.parse(it)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+
+            when {
+                // Фильтрация по статусу и дате
+                statusFilter != null && dateFrom != null && dateTo != null -> {
+                    calcOrderRepository.findByStatusAndTimestampBetweenOrderByTimestampDesc(
+                        statusFilter, dateFrom, dateTo, pageable
+                    ).content
+                }
+                // Фильтрация по дате без статуса
+                dateFrom != null && dateTo != null -> {
+                    calcOrderRepository.findByStatusNotAndTimestampBetweenOrderByTimestampDesc(
+                        OrderStatus.DELETED, dateFrom, dateTo, pageable
+                    ).content
+                }
+                // Фильтрация только по статусу
+                statusFilter != null -> {
+                    calcOrderRepository.findByStatusOrderByTimestampDesc(statusFilter, pageable).content
+                }
+                // Без фильтров (исключаем удаленные)
+                else -> {
+                    calcOrderRepository.findByStatusNotOrderByTimestampDesc(OrderStatus.DELETED, pageable).content
+                }
             }
         } catch (e: Exception) {
             println("CartService: getOrdersWithFilter - error: ${e.message}")
@@ -391,13 +462,45 @@ class GasCartService(
         return try {
             val statusFilter = when (filter.status) {
                 "COMPLETED" -> OrderStatus.COMPLETED
+                "FORMED" -> OrderStatus.FORMED
+                "CANCELLED" -> OrderStatus.CANCELLED
+                "DRAFT" -> OrderStatus.DRAFT
                 else -> null
             }
 
-            if (statusFilter != null) {
-                calcOrderRepository.countByStatus(statusFilter)
-            } else {
-                calcOrderRepository.countByStatusNot(OrderStatus.DELETED)
+            // Парсим даты
+            val dateFrom = filter.formedDateFrom?.let {
+                try {
+                    java.time.LocalDateTime.parse(it)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            val dateTo = filter.formedDateTo?.let {
+                try {
+                    java.time.LocalDateTime.parse(it)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+
+            when {
+                // Фильтрация по статусу и дате
+                statusFilter != null && dateFrom != null && dateTo != null -> {
+                    calcOrderRepository.countByStatusAndTimestampBetween(statusFilter, dateFrom, dateTo)
+                }
+                // Фильтрация по дате без статуса
+                dateFrom != null && dateTo != null -> {
+                    calcOrderRepository.countByStatusNotAndTimestampBetween(OrderStatus.DELETED, dateFrom, dateTo)
+                }
+                // Фильтрация только по статусу
+                statusFilter != null -> {
+                    calcOrderRepository.countByStatus(statusFilter)
+                }
+                // Без фильтров
+                else -> {
+                    calcOrderRepository.countByStatusNot(OrderStatus.DELETED)
+                }
             }
         } catch (e: Exception) {
             println("CartService: getOrdersCount - error: ${e.message}")
@@ -455,25 +558,217 @@ class GasCartService(
 
     @Transactional
     fun approveOrder(orderId: Long, comment: String?, moderatorLogin: String?): ru.mstu.yandex.gas.entity.CalcOrder? {
+        println("=== CartService: approveOrder START for orderId=$orderId ===")
         return try {
             val order = calcOrderRepository.findById(orderId).orElse(null)
+            println("CartService: approveOrder - order found: ${order != null}, status: ${order?.status}")
+
             if (order != null && order.status == OrderStatus.FORMED) {
                 val descriptionWithModerator = if (moderatorLogin != null) {
                     "${order.description ?: ""}\nМодератор: $moderatorLogin"
                 } else {
                     order.description
                 }
+
+                // Получаем gasOrders для отправки в асинхронный сервис
+                val gasOrders = getGasOrdersForCart(orderId)
+                println("CartService: approveOrder - gasOrders count: ${gasOrders.size}")
+                gasOrders.forEach { go ->
+                    println("CartService: approveOrder - gasOrder: id=${go.id}, gasId=${go.gasId}, result=${go.result}")
+                }
+
+                // НЕ рассчитываем температуру сразу - она будет рассчитана асинхронным сервисом
+                // tempResult остается null или текущим значением до получения результатов
+                println("CartService: approveOrder - NOT calculating tempResult immediately, will be calculated by async service")
+
                 val approvedOrder = order.copy(
                     status = OrderStatus.COMPLETED,
+                    tempResult = null, // Температура будет рассчитана асинхронным сервисом
                     description = comment?.let { "$descriptionWithModerator\nКомментарий модератора: $it" } ?: descriptionWithModerator
                 )
-                calcOrderRepository.save(approvedOrder)
+                val savedOrder = calcOrderRepository.save(approvedOrder)
+                println("CartService: approveOrder - saved order with tempResult: ${savedOrder.tempResult} (will be updated by async service)")
+
+                // Отправляем задачи в асинхронный сервис для расчета
+                println("CartService: approveOrder - checking conditions: asyncServiceEnabled=$asyncServiceEnabled, savedOrder.id=${savedOrder.id}, gasOrders.size=${gasOrders.size}")
+
+                if (asyncServiceEnabled && savedOrder.id != null && gasOrders.isNotEmpty()) {
+                    println("CartService: approveOrder - ALL conditions met, sending tasks to async service...")
+                    println("CartService: approveOrder - asyncServiceUrl=$asyncServiceUrl")
+                    sendTasksToAsyncService(savedOrder.id!!, gasOrders)
+                } else {
+                    println("CartService: approveOrder - conditions NOT met:")
+                    println("  - asyncServiceEnabled=$asyncServiceEnabled")
+                    println("  - savedOrder.id=${savedOrder.id}")
+                    println("  - gasOrders.size=${gasOrders.size}")
+
+                    // Если асинхронный сервис отключен, рассчитываем температуру стандартным способом
+                    if (!asyncServiceEnabled) {
+                        println("CartService: approveOrder - async service disabled, calculating tempResult using standard formula")
+                        val tempResult = calculateTemperatureForOrder(orderId)
+                        val updatedOrder = savedOrder.copy(tempResult = tempResult)
+                        calcOrderRepository.save(updatedOrder)
+                        println("CartService: approveOrder - calculated and saved tempResult: $tempResult")
+                    } else if (savedOrder.id == null) {
+                        println("CartService: approveOrder - ERROR: savedOrder.id is null, cannot send tasks")
+                    } else if (gasOrders.isEmpty()) {
+                        println("CartService: approveOrder - WARNING: gasOrders is empty, no tasks to send")
+                    }
+                }
+
+                println("=== CartService: approveOrder END for orderId=$orderId ===")
+                savedOrder
             } else {
+                println("CartService: approveOrder - order is null or status is not FORMED")
                 null
             }
         } catch (e: Exception) {
             println("CartService: approveOrder($orderId) - error: ${e.message}")
+            e.printStackTrace()
             null
+        }
+    }
+
+    /**
+     * Отправить задачи в асинхронный сервис для расчета
+     */
+    private fun sendTasksToAsyncService(calcOrderId: Long, gasOrders: List<ru.mstu.yandex.gas.entity.GasOrder>) {
+        println("=== CartService: sendTasksToAsyncService START for calcOrderId=$calcOrderId ===")
+        println("CartService: sendTasksToAsyncService - asyncServiceUrl=$asyncServiceUrl, enabled=$asyncServiceEnabled")
+        println("CartService: sendTasksToAsyncService - gasOrders count: ${gasOrders.size}")
+
+        if (!asyncServiceEnabled) {
+            println("CartService: sendTasksToAsyncService - ERROR: async service is DISABLED!")
+            return
+        }
+
+        if (asyncServiceUrl.isBlank()) {
+            println("CartService: sendTasksToAsyncService - ERROR: asyncServiceUrl is BLANK!")
+            return
+        }
+
+        if (gasOrders.isEmpty()) {
+            println("CartService: sendTasksToAsyncService - WARNING: gasOrders list is EMPTY!")
+            return
+        }
+
+        // Проверяем доступность сервиса перед отправкой задач
+        if (!checkAsyncServiceHealth()) {
+            println("CartService: sendTasksToAsyncService - ERROR: async service is not available! Skipping task creation.")
+            return
+        }
+
+        try {
+            for (gasOrder in gasOrders) {
+                if (gasOrder.id != null) {
+                    // Передаем calcOrderId:gasId:concentration для расчета с учетом концентрации
+                    // ВАЖНО: используем точный формат для парсинга в Go
+                    val dataString = "$calcOrderId:${gasOrder.gasId}:${gasOrder.concentration}"
+                    val taskData = mapOf(
+                        "type" to "calculate",
+                        "data" to dataString
+                    )
+                    println("CartService: sendTasksToAsyncService - preparing task:")
+                    println("  - gasOrder.id=${gasOrder.id}")
+                    println("  - calcOrderId=$calcOrderId")
+                    println("  - gasId=${gasOrder.gasId}")
+                    println("  - concentration=${gasOrder.concentration}")
+                    println("  - data string='$dataString'")
+                    println("  - data string length=${dataString.length}")
+
+                    val requestBody = objectMapper.writeValueAsString(taskData)
+                    println("CartService: sendTasksToAsyncService - request body: $requestBody")
+
+                    val requestUrl = "$asyncServiceUrl/api/tasks"
+                    println("CartService: sendTasksToAsyncService - sending POST to $requestUrl")
+                    println("CartService: sendTasksToAsyncService - HTTP client timeout: ${httpClient.connectTimeout()}")
+
+                    try {
+                        val request = HttpRequest.newBuilder()
+                            .uri(URI.create(requestUrl))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                            .timeout(Duration.ofSeconds(10))
+                            .build()
+
+                        println("CartService: sendTasksToAsyncService - request created, sending...")
+                        val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+                        println("CartService: sendTasksToAsyncService - response received!")
+                        println("CartService: sendTasksToAsyncService - response status: ${response.statusCode()}")
+                        println("CartService: sendTasksToAsyncService - response body: ${response.body()}")
+
+                        if (response.statusCode() != 201) {
+                            println("CartService: ERROR - Failed to send task to async service for gasOrder ${gasOrder.id}: status=${response.statusCode()}, body=${response.body()}")
+                        } else {
+                            println("CartService: SUCCESS - Task sent to async service for gasOrder ${gasOrder.id}, calcOrder $calcOrderId")
+                        }
+                    } catch (e: java.net.ConnectException) {
+                        println("CartService: ERROR - Connection refused! Cannot connect to $requestUrl")
+                        println("CartService: ERROR - Is async service running? Check: curl $requestUrl")
+                        e.printStackTrace()
+                    } catch (e: java.net.UnknownHostException) {
+                        println("CartService: ERROR - Unknown host! Cannot resolve hostname in $requestUrl")
+                        e.printStackTrace()
+                    } catch (e: java.util.concurrent.TimeoutException) {
+                        println("CartService: ERROR - Request timeout! Async service did not respond in time")
+                        e.printStackTrace()
+                    } catch (e: Exception) {
+                        println("CartService: ERROR - Exception while sending request: ${e.javaClass.simpleName}: ${e.message}")
+                        e.printStackTrace()
+                    }
+                } else {
+                    println("CartService: sendTasksToAsyncService - WARNING: gasOrder.id is null, skipping")
+                }
+            }
+            println("=== CartService: sendTasksToAsyncService END for calcOrderId=$calcOrderId ===")
+        } catch (e: Exception) {
+            println("CartService: ERROR - Exception sending tasks to async service: ${e.javaClass.simpleName}: ${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * Рассчитать температуру на основе результатов от асинхронного сервиса
+     */
+    private fun calculateTemperatureFromResults(gasOrders: List<ru.mstu.yandex.gas.entity.GasOrder>): Double {
+        println("=== CartService: calculateTemperatureFromResults START ===")
+        println("CartService: calculateTemperatureFromResults - total gasOrders: ${gasOrders.size}")
+
+        val gasOrdersWithResults = gasOrders.filter { it.result != null }
+        println("CartService: calculateTemperatureFromResults - gasOrders with results: ${gasOrdersWithResults.size}")
+
+        gasOrdersWithResults.forEach { go ->
+            println("CartService: calculateTemperatureFromResults - gasOrder: id=${go.id}, gasId=${go.gasId}, result=${go.result}, concentration=${go.concentration}")
+        }
+
+        return if (gasOrdersWithResults.isNotEmpty()) {
+            // Используем средневзвешенную температуру на основе результатов и концентраций
+            val weightedSum = gasOrdersWithResults.sumOf { gasOrder ->
+                val result = gasOrder.result ?: 0.0
+                val concentration = gasOrder.concentration / 100.0 // Конвертируем в доли
+                val weighted = result * concentration
+                println("CartService: calculateTemperatureFromResults - weighted: result=$result * concentration=$concentration = $weighted")
+                weighted
+            }
+            val totalConcentration = gasOrdersWithResults.sumOf { it.concentration / 100.0 }
+            println("CartService: calculateTemperatureFromResults - weightedSum=$weightedSum, totalConcentration=$totalConcentration")
+
+            val finalTemp = if (totalConcentration > 0) {
+                weightedSum / totalConcentration
+            } else {
+                // Если концентрация равна нулю, используем простое среднее результатов
+                gasOrdersWithResults.mapNotNull { it.result }.average()
+            }
+            println("CartService: calculateTemperatureFromResults - finalTemp: $finalTemp")
+            println("=== CartService: calculateTemperatureFromResults END ===")
+            finalTemp
+        } else {
+            // Если нет результатов, используем стандартную формулу
+            println("CartService: calculateTemperatureFromResults - no results, using average temperature")
+            val avgTemp = gasOrders.map { it.temperature }.average()
+            println("CartService: calculateTemperatureFromResults - average temperature: $avgTemp")
+            println("=== CartService: calculateTemperatureFromResults END ===")
+            avgTemp
         }
     }
 

@@ -30,7 +30,8 @@ data class OrderResponseDto(
     val completedAt: String? = null,
     val creatorLogin: String? = null,
     val moderatorLogin: String? = null,
-    val gases: List<GasOrderResponseDto> = emptyList()
+    val gases: List<GasOrderResponseDto> = emptyList(),
+    val completedResultsCount: Int = 0  // Количество записей м-м с заполненным результатом
 )
 
 /**
@@ -43,7 +44,8 @@ data class GasOrderResponseDto(
     val gasFormula: String,
     val gasImageUrl: String? = null,
     val concentration: Double,
-    val temperature: Double
+    val temperature: Double,
+    val result: Double? = null  // Результат расчета от асинхронного сервиса
 )
 
 /**
@@ -94,4 +96,20 @@ data class UpdateGasOrderDto(
     @field:DecimalMin(value = "-273.15", message = "Температура не может быть ниже абсолютного нуля")
     @field:DecimalMax(value = "1000.0", message = "Температура не может превышать 1000°C")
     val temperature: Double? = null
+)
+
+/**
+ * DTO для приема результатов от асинхронного сервиса
+ */
+data class AsyncResultsDto(
+    val results: List<AsyncResultItemDto>
+)
+
+/**
+ * DTO для одного результата от асинхронного сервиса
+ */
+data class AsyncResultItemDto(
+    val calcOrderId: Long,
+    val gasId: Long,
+    val result: Double
 )

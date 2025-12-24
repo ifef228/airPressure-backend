@@ -24,6 +24,19 @@ class CorsConfig {
         // В production нужно будет указать конкретные origin'ы
         config.addAllowedOriginPattern("*") // Разрешаем все origin'ы для разработки
 
+        // Явно разрешаем GitHub Pages origin
+        config.addAllowedOrigin("https://ifef228.github.io")
+        config.addAllowedOriginPattern("https://*.github.io") // Разрешаем все GitHub Pages поддомены
+
+        // Разрешаем ngrok (для туннелирования локального бэкенда)
+        config.addAllowedOriginPattern("https://*.ngrok.io") // Все ngrok домены
+        config.addAllowedOriginPattern("https://*.ngrok-free.app") // Новые ngrok домены
+
+        // Явно разрешаем Tauri origin'ы (на случай, если паттерн не сработает)
+        // Tauri может использовать null origin или tauri://localhost
+        config.addAllowedOrigin("null") // Для Tauri приложений
+        config.addAllowedOriginPattern("tauri://*") // Для Tauri протокола
+
         // Разрешаем все заголовки и методы
         config.addAllowedHeader("*")
         config.addAllowedMethod("*")
