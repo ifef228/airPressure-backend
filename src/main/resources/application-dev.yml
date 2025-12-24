@@ -1,0 +1,25 @@
+# Конфигурация для разработки с новой базой данных
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate  # Валидация схемы для новой БД
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+# Отключаем SSL для development (для работы с Postman)
+server:
+  ssl:
+    enabled: false
+  # Добавляем HTTP порт для разработки
+  port: 8080
+
+# Логирование для разработки
+logging:
+  level:
+    ru.mstu.yandex.gas: DEBUG
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE

@@ -6,13 +6,13 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import ru.mstu.yandex.gas.service.GasService
-import ru.mstu.yandex.gas.service.CartService
+import ru.mstu.yandex.gas.service.GasCartService
 
 @Controller
 @RequestMapping("/gas")
 class GasDetailController(
     private val gasService: GasService,
-    private val cartService: CartService
+    private val cartService: GasCartService
 ) {
 
     @GetMapping("/{id}")

@@ -39,6 +39,10 @@ interface GasOrderRepository : JpaRepository<GasOrder, Long> {
     @Query("SELECT COUNT(go) FROM GasOrder go WHERE go.gasId = :gasId AND go.calcOrderId = :calcOrderId")
     fun countByGasIdAndCalcOrderId(gasId: Long, calcOrderId: Long): Long
 
+    // Метод для поиска по calcOrderId и gasId (для API)
+    @Query("SELECT go FROM GasOrder go WHERE go.calcOrderId = :calcOrderId AND go.gasId = :gasId")
+    fun findByCalcOrderIdAndGasId(calcOrderId: Long, gasId: Long): ru.mstu.yandex.gas.entity.GasOrder?
+
     // Методы для создания записей (наследуются от JpaRepository)
     // save(entity: GasOrder): GasOrder
     // saveAll(entities: Iterable<GasOrder>): List<GasOrder>
